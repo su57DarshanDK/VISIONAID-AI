@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Camera, Settings, ShieldCheck } from 'lucide-react';
 import type { SupportedLanguageCode } from '@visionaid/shared-contracts';
 import { cameraService } from './services/camera/cameraService';
@@ -26,6 +26,20 @@ import type {
 } from './services/depth/depthTypes';
 import { SpatialResultProcessor } from './services/spatial/spatialResultProcessor';
 import type { SpatialResult } from './services/spatial/spatialTypes';
+import {
+  CalibrationDataCollector,
+  DEFAULT_PREPROCESSING_VERSION,
+} from './services/calibration/calibrationDataCollector';
+import {
+  clearCalibrationBundle,
+  loadCalibrationBundle,
+  saveCalibrationBundle,
+} from './services/calibration/calibrationStorage';
+import type {
+  CalibrationProfile,
+  CalibrationSample,
+  CameraConfiguration,
+} from './services/calibration/calibrationTypes';
 import { TRANSLATIONS, type NavTab } from './i18n/translations';
 import { AssistanceScreen } from './components/AssistanceScreen';
 import { CameraScreen } from './components/CameraScreen';
@@ -81,6 +95,20 @@ export function App(): React.ReactElement {
   const [depthConfidence, setDepthConfidence] = useState<DepthConfidenceReport | null>(null);
   const [spatialResult, setSpatialResult] = useState<SpatialResult | null>(null);
   const [detections, setDetections] = useState<readonly Detection[]>([]);
+  const [calibrationProfile, setCalibrationProfile] = useState<CalibrationProfile | null>(() => {
+    const loaded = loadCalibrationBundle();
+    return loaded?.profile ?? null;
+  });
+  const [calibrationSamples, setCalibrationSamples] = useState<readonly CalibrationSample[]>(() => {
+    const loaded = loadCalibrationBundle();
+    return loaded?.samples ?? [];
+  });
+  const calibrationCollectorRef = useRef<CalibrationDataCollector | null>(null);
+  if (!calibrationCollectorRef.current) {
+    const collector = new CalibrationDataCollector();
+    collector.loadSamples(calibrationSamples);
+    calibrationCollectorRef.current = collector;
+  }
   const [frameSize, setFrameSize] = useState<{ width: number; height: number }>({
     width: 0,
     height: 0,
@@ -555,6 +583,74 @@ export function App(): React.ReactElement {
     setSpatialResult(null);
   }, [clearScheduledDepthFrame]);
 
+  const activeCameraConfig = useMemo<CameraConfiguration>(
+    () => ({
+      deviceLabel: snapshot.activeTrackLabel,
+      facingMode: snapshot.facingMode,
+      videoWidth: frameSize.width > 0 ? frameSize.width : (depthMap?.transform.sourceWidth ?? 0),
+      videoHeight:
+        frameSize.height > 0 ? frameSize.height : (depthMap?.transform.sourceHeight ?? 0),
+      zoomLevel: null,
+      depthModelId: depthModelService.getConfig().modelId,
+      preprocessingVersion: DEFAULT_PREPROCESSING_VERSION,
+    }),
+    [snapshot.activeTrackLabel, snapshot.facingMode, frameSize.width, frameSize.height, depthMap],
+  );
+
+  const handleAddCalibrationSample = useCallback(
+    (sample: CalibrationSample) => {
+      const collector = calibrationCollectorRef.current;
+      if (!collector || !collector.addSample(sample)) {
+        return;
+      }
+      const nextSamples = collector.getAllSamples();
+      setCalibrationSamples(nextSamples);
+      saveCalibrationBundle(calibrationProfile, nextSamples);
+    },
+    [calibrationProfile],
+  );
+
+  const handleToggleCalibrationSample = useCallback(
+    (sampleId: string, accepted: boolean) => {
+      const collector = calibrationCollectorRef.current;
+      if (!collector || !collector.setSampleAccepted(sampleId, accepted)) {
+        return;
+      }
+      const nextSamples = collector.getAllSamples();
+      setCalibrationSamples(nextSamples);
+      saveCalibrationBundle(calibrationProfile, nextSamples);
+    },
+    [calibrationProfile],
+  );
+
+  const handleRemoveCalibrationSample = useCallback(
+    (sampleId: string) => {
+      const collector = calibrationCollectorRef.current;
+      if (!collector || !collector.removeSample(sampleId)) {
+        return;
+      }
+      const nextSamples = collector.getAllSamples();
+      setCalibrationSamples(nextSamples);
+      saveCalibrationBundle(calibrationProfile, nextSamples);
+    },
+    [calibrationProfile],
+  );
+
+  const handleClearCalibration = useCallback(() => {
+    calibrationCollectorRef.current?.clear();
+    setCalibrationSamples([]);
+    setCalibrationProfile(null);
+    clearCalibrationBundle();
+  }, []);
+
+  const handleCalibrationProfileUpdated = useCallback(
+    (profile: CalibrationProfile) => {
+      setCalibrationProfile(profile);
+      saveCalibrationBundle(profile, calibrationSamples);
+    },
+    [calibrationSamples],
+  );
+
   const hasMediaDevices =
     typeof navigator !== 'undefined' &&
     Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function');
@@ -663,6 +759,9 @@ export function App(): React.ReactElement {
             depthMetrics={depthMetrics}
             depthError={depthError}
             spatialResult={spatialResult}
+            cameraConfig={activeCameraConfig}
+            calibrationProfile={calibrationProfile}
+            calibrationSamples={calibrationSamples}
             onVideoElement={handleVideoElement}
             onStartCamera={handleStartAssistance}
             onStopCamera={handleStopAssistance}
@@ -675,6 +774,11 @@ export function App(): React.ReactElement {
             onPauseDepth={handlePauseDepth}
             onResumeDepth={handleResumeDepth}
             onStopDepth={handleStopDepth}
+            onAddCalibrationSample={handleAddCalibrationSample}
+            onToggleCalibrationSample={handleToggleCalibrationSample}
+            onRemoveCalibrationSample={handleRemoveCalibrationSample}
+            onClearCalibration={handleClearCalibration}
+            onCalibrationProfileUpdated={handleCalibrationProfileUpdated}
           />
         )}
 

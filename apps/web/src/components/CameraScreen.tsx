@@ -13,11 +13,17 @@ import type {
   DepthMetrics,
 } from '../services/depth/depthTypes';
 import type { SpatialResult } from '../services/spatial/spatialTypes';
+import type {
+  CalibrationProfile,
+  CalibrationSample,
+  CameraConfiguration,
+} from '../services/calibration/calibrationTypes';
 import type { TranslationBundle } from '../i18n/translations';
 import { CameraPreview } from './CameraPreview';
 import { DetectionControls } from './DetectionControls';
 import { DepthDebugPanel } from './DepthDebugPanel';
 import { SpatialDebugPanel } from './SpatialDebugPanel';
+import { CalibrationDebugPanel } from './CalibrationDebugPanel';
 
 interface CameraScreenProps {
   readonly snapshot: CameraSnapshot;
@@ -38,6 +44,9 @@ interface CameraScreenProps {
   readonly depthMetrics: DepthMetrics;
   readonly depthError: string | null;
   readonly spatialResult: SpatialResult | null;
+  readonly cameraConfig: CameraConfiguration;
+  readonly calibrationProfile: CalibrationProfile | null;
+  readonly calibrationSamples: readonly CalibrationSample[];
   readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartCamera: () => void;
   readonly onStopCamera: () => void;
@@ -50,6 +59,11 @@ interface CameraScreenProps {
   readonly onPauseDepth: () => void;
   readonly onResumeDepth: () => void;
   readonly onStopDepth: () => void;
+  readonly onAddCalibrationSample: (sample: CalibrationSample) => void;
+  readonly onToggleCalibrationSample: (sampleId: string, accepted: boolean) => void;
+  readonly onRemoveCalibrationSample: (sampleId: string) => void;
+  readonly onClearCalibration: () => void;
+  readonly onCalibrationProfileUpdated: (profile: CalibrationProfile) => void;
 }
 
 export function CameraScreen({
@@ -71,6 +85,9 @@ export function CameraScreen({
   depthMetrics,
   depthError,
   spatialResult,
+  cameraConfig,
+  calibrationProfile,
+  calibrationSamples,
   onVideoElement,
   onStartCamera,
   onStopCamera,
@@ -83,6 +100,11 @@ export function CameraScreen({
   onPauseDepth,
   onResumeDepth,
   onStopDepth,
+  onAddCalibrationSample,
+  onToggleCalibrationSample,
+  onRemoveCalibrationSample,
+  onClearCalibration,
+  onCalibrationProfileUpdated,
 }: CameraScreenProps): React.ReactElement {
   const isActive = snapshot.state === 'CAMERA_ACTIVE';
   const isRequesting = snapshot.state === 'REQUESTING_PERMISSION';
@@ -181,6 +203,19 @@ export function CameraScreen({
       />
 
       <SpatialDebugPanel spatialResult={spatialResult} highContrast={highContrast} />
+
+      <CalibrationDebugPanel
+        spatialResult={spatialResult}
+        cameraConfig={cameraConfig}
+        profile={calibrationProfile}
+        samples={calibrationSamples}
+        highContrast={highContrast}
+        onAddSample={onAddCalibrationSample}
+        onToggleSampleAccepted={onToggleCalibrationSample}
+        onRemoveSample={onRemoveCalibrationSample}
+        onClearAll={onClearCalibration}
+        onProfileUpdated={onCalibrationProfileUpdated}
+      />
     </section>
   );
 }
