@@ -151,6 +151,11 @@ def verify_split_leakage(
     flagged_ids = tuple(r.image_id for r in flagged_ungrouped)
 
     notes: list[str] = []
+    distinct_scenes = s_train | s_val | s_test
+    if 0 < len(distinct_scenes) < 3:
+        notes.append(
+            f"Only {len(distinct_scenes)} scene group(s) available; at least 3 distinct scene groups are required for a 3-way train/val/test split."
+        )
     if flagged_ids:
         notes.append(
             f"{len(flagged_ids)} accepted image(s) lacked a valid scene_group_id and were withheld from splits."

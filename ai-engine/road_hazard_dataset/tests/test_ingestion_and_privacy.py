@@ -134,4 +134,8 @@ def test_privacy_anonymization_never_overwrites_source(tmp_path: Path) -> None:
 
     review = run_privacy_review([("img_1", src)], tmp_path / "staging", create_anonymized_copies=False)
     assert len(review) == 1
-    assert review[0].privacy_status in ("no_auto_hits_manual_review_pending", "pii_flagged")
+    assert review[0].privacy_status in (
+        "no_auto_hits_manual_review_pending",
+        "pii_flagged",
+        "face_detector_unavailable_manual_review_required",
+    )

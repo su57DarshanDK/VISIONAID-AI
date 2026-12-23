@@ -15,6 +15,7 @@ from .constants import (
     DEFAULT_MIN_HEIGHT,
     DEFAULT_MIN_WIDTH,
     DEFAULT_NEAR_DUPLICATE_HAMMING_THRESHOLD,
+    HARD_NEGATIVE_CATEGORIES,
     SUPPORTED_IMAGE_EXTENSIONS,
 )
 from .registry import DatasetSourceEntry
@@ -117,6 +118,11 @@ def ingest_raw_directory(
         dataset_id = parts[0] if len(parts) >= 1 else "unknown"
         scene_group = _infer_scene_group(parts)
         is_hard_neg = hard_negative_dir_marker in parts
+        hard_neg_cat: str | None = None
+        if is_hard_neg:
+            marker_idx = parts.index(hard_negative_dir_marker)
+            if marker_idx + 1 < len(parts) - 1 and parts[marker_idx + 1] in HARD_NEGATIVE_CATEGORIES:
+                hard_neg_cat = parts[marker_idx + 1]
         viewpoint = "pedestrian" if dataset_id in pedestrian_set else "vehicle_or_mixed"
 
         source_entry = approved_sources.get(dataset_id)
@@ -150,7 +156,7 @@ def ingest_raw_directory(
                 rejection_reason=reason,
                 viewpoint=viewpoint,
                 is_hard_negative=is_hard_neg,
-                hard_negative_category=None,
+                hard_negative_category=hard_neg_cat,
             )
 
         if source_entry is None:
@@ -259,7 +265,7 @@ def ingest_raw_directory(
                 rejection_reason=None,
                 viewpoint=viewpoint,
                 is_hard_negative=is_hard_neg,
-                hard_negative_category=None,
+                hard_negative_category=hard_neg_cat,
             )
         )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from .annotations import find_orphaned_label_files, parse_and_validate_yolo_label
@@ -68,11 +69,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "validate-registry":
+        if not registry_path.exists():
+            print(f"Error: source registry not found at {registry_path}", file=sys.stderr)
+            return 1
         res = validate_source_registry(load_source_registry(registry_path))
         print(json.dumps({"valid": res.valid, "errors": res.errors, "approved": res.approved_sources}, indent=2))
         return 0 if res.valid else 1
 
     if args.command == "ingest":
+        if not registry_path.exists():
+            print(f"Error: source registry not found at {registry_path}", file=sys.stderr)
+            return 1
+        if not (root / "raw").exists():
+            print(f"Error: raw dataset directory not found at {root / 'raw'}", file=sys.stderr)
+            return 1
         approved = get_approved_source_map(registry_path)
         records = ingest_raw_directory(root / "raw", root / "processed", approved)
         save_ingestion_manifest(records, ingestion_manifest_path)
