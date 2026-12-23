@@ -4,7 +4,7 @@
 
 VISIONAID AI is a research-level, offline-first smartphone assistive vision system designed for blind and visually impaired users on **iOS** (initial target device: iPhone 14) and **Android**, with multilingual support for **English**, **Kannada**, and **Hindi**.
 
-**Current Status:** **Phase 1 — Phone-First Mobile Web Foundation and iPhone Camera** (`apps/web` added alongside the Phase 0 React Native foundation `apps/mobile`; no object detection, distance estimation, or AI inference implemented yet).
+**Current Status:** **Phase 5.1 — Indian Road Hazard Dataset Research & Detection Architecture** (documentation and architecture only; no road-hazard runtime model implemented yet). Earlier phases committed on `main`: Phase 0 foundation, Phase 1 mobile web & iPhone camera, Phase 2 YOLOX-Nano COCO-80 detection, Phase 3 speech & voice commands, Phase 4.1–4.4 relative depth estimation, spatial association, and unvalidated metric calibration framework.
 
 ---
 
@@ -84,3 +84,5 @@ See [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md) for full host requirements, And
 - [TESTING_STRATEGY.md](TESTING_STRATEGY.md) — Testing pyramid, accessibility verification, and Phase 0 checks
 - [CHANGELOG.md](CHANGELOG.md) — Project change history
 - [docs/phases/PHASE_00.md](docs/phases/PHASE_00.md) — Phase 0 completion report
+- [docs/phase-4-depth-intelligence/implementation-roadmap.md](docs/phase-4-depth-intelligence/implementation-roadmap.md) — Phase 4 depth, spatial & calibration documentation
+- [docs/phase-5-road-hazard-detection/implementation-roadmap.md](docs/phase-5-road-hazard-detection/implementation-roadmap.md) — Phase 5.1 Indian road hazard taxonomy, datasets, model evaluation & architecture

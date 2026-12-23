@@ -20,14 +20,17 @@ Blind and visually impaired individuals navigating indoor and outdoor environmen
 6. Multilingual speech (ASR/TTS) in English, Kannada, and Hindi
 7. GPS and emergency assistance
 
-## 4. Phase 0 Scope & Status
+## 4. Current Scope & Phase Status
 
-| Capability                                                     | Phase 0 Status                |
-| -------------------------------------------------------------- | ----------------------------- |
-| Monorepo, documentation, and architecture decisions            | Implemented                   |
-| React Native CLI + TypeScript accessible app skeleton          | Implemented                   |
-| Shared domain contracts (`shared-contracts`)                   | Implemented                   |
-| TypeScript strict mode, ESLint, Prettier, Jest smoke tests, CI | Implemented                   |
-| Live camera capture (`AVFoundation` / `CameraX`)               | Not implemented (Phase 1+)    |
-| Object, hazard, staircase detection & distance estimation      | Not implemented (Phase 1+)    |
-| Offline speech (`sherpa-onnx` / native TTS) & agent runtime    | Not implemented (Later phase) |
+| Capability                                                                   | Status                                                           |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Monorepo, documentation, and architecture decisions (Phase 0)                | Implemented                                                      |
+| React Native CLI + TypeScript accessible app skeleton (Phase 0)              | Implemented                                                      |
+| Shared domain contracts (`shared-contracts`, Phase 0)                        | Implemented                                                      |
+| Phone-first web app & iPhone Safari rear camera (Phase 1)                    | Implemented & physically tested on iPhone 14                     |
+| On-device YOLOX-Nano COCO-80 object detection (Phase 2)                      | Implemented & physically tested on iPhone 14                     |
+| Multilingual speech & deterministic voice commands (Phase 3)                 | Implemented (physical audio & native `kn`/`hi` review pending)   |
+| Relative depth (`Depth Anything V2 Small Q8`) & spatial assoc. (Ph. 4.1–4.3) | Implemented (iPhone 14 runtime profiling pending)                |
+| Metric distance calibration framework (Phase 4.4)                            | Implemented (`UNVALIDATED` — 0 physical samples collected)       |
+| Indian road hazard taxonomy, dataset & architecture research (Phase 5.1)     | Research & architecture docs only (no model/runtime implemented) |
+| Road hazard detection runtime, staircase detection & GPS/SOS                 | Not implemented (Phase 5.2+ / later phases)                      |

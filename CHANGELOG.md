@@ -2,6 +2,22 @@
 
 All notable changes to VISIONAID AI will be documented in this file.
 
+## [0.5.1-phase5] - 2026-12-23
+
+### Added (Research & Architecture Only)
+
+- Completed Phase 5.1 Indian pedestrian road hazard dataset research and detection architecture under `docs/phase-5-road-hazard-detection/`:
+  - `hazard-taxonomy.md` (6 classes: `POTHOLE`, `OPEN_DRAIN`, `UNCOVERED_MANHOLE`, `BROKEN_FOOTPATH`, `ROAD_DEBRIS`, `CONSTRUCTION_OBSTACLE`)
+  - `dataset-research.md` (source URLs, license verification status, and Indian pedestrian-viewpoint gap analysis)
+  - `model-evaluation.md` (YOLOX-Nano/Tiny, YOLOv8, YOLO-NAS, SSD MobileNet comparison; Apache-2.0 recommendation)
+  - `annotation-guidelines.md` (disambiguation, hard-negatives, sequence-level split & leakage prevention)
+  - `detection-architecture.md` (audit of Phase 2–4.4 + proposed `services/hazards/` contracts; no runtime code created)
+  - `safety-and-validation.md` (failure modes, strict safety boundaries, 3-tier benchmarking protocol)
+  - `implementation-roadmap.md` (phased Phase 5.2+ plan, open verification items, prerequisites)
+- Updated `README.md` and `PROJECT_OVERVIEW.md` status summaries to reflect Phases 0–5.1 accurately.
+
+> Earlier milestones (Phase 2 YOLOX-Nano `e02c739`, Phase 3 Voice `f419442`, Phase 4.1–4.4 Depth/Spatial/Calibration `f259585`, `2372bd2`, `0f4be69`, `d226b50`) are recorded in Git history.
+
 ## [0.2.0-phase1] - 2026-12-23
 
 ### Added
