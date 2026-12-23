@@ -72,7 +72,11 @@ See [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md) for full host requirements, And
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) — Vision, scope, target users, and phase roadmap
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System architecture and subsystem boundaries
 - [docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md) — Framework evaluation & backend deferral decision
-- [TECH_STACK.md](TECH_STACK.md) — Approved technology stack across mobile, native, AI, and speech
+- [TECH_STACK.md](TECH_STACK.md) — Approved technology stack and Phase 0 dependency inventory
+- [API_DOCUMENTATION.md](API_DOCUMENTATION.md) — API status and implemented Phase 0 internal TypeScript contracts
+- [AI_MODEL_DOCUMENTATION.md](AI_MODEL_DOCUMENTATION.md) — Model status (none in Phase 0) and planned Phase 1+ models
+- [DATASET_DOCUMENTATION.md](DATASET_DOCUMENTATION.md) — Dataset status (none in Phase 0) and acquisition/licensing rules
+- [RESEARCH_RESULTS.md](RESEARCH_RESULTS.md) — Verified Phase 0 measurements and future experiment plan
 - [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md) — Host environment setup and commands
 - [docs/PHASE0_ENVIRONMENT_REPORT.md](docs/PHASE0_ENVIRONMENT_REPORT.md) — Verified Phase 0 Windows host diagnostics
 - [SAFETY_AND_PRIVACY.md](SAFETY_AND_PRIVACY.md) — Safety limitations, privacy guarantees, and assistive boundaries
