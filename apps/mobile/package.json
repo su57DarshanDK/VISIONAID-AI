@@ -1,0 +1,21 @@
+{
+  "name": "@visionaid/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VISIONAID AI React Native CLI + TypeScript mobile application (Phase 0 skeleton)",
+  "scripts": {
+    "start": "react-native start",
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@visionaid/shared-contracts": "0.1.0",
+    "react": "18.3.1",
+    "react-native": "0.76.5"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-test-renderer": "^18.3.0",
+    "react-test-renderer": "18.3.1"
+  }
+}

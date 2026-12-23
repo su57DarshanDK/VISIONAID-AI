@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "0.1.0",
+  "phase": "phase-0",
+  "note": "Phase 0 placeholder manifest. No model weights are downloaded or bundled in Phase 0.",
+  "models": []
+}

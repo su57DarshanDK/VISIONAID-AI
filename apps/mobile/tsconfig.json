@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-native",
+    "moduleResolution": "node",
+    "allowJs": false,
+    "noEmit": true,
+    "types": ["jest", "react", "react-native"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "index.js"]
+}
