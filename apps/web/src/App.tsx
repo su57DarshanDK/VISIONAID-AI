@@ -8,6 +8,7 @@ import type {
   Detection,
   DetectionEngineState,
   DetectionMetrics,
+  DetectionResult,
 } from './services/detection/detectionTypes';
 import { speechService } from './services/speech/speechService';
 import type { SpeechStatusSnapshot } from './services/speech/speechTypes';
@@ -23,6 +24,8 @@ import type {
   DepthMap,
   DepthMetrics,
 } from './services/depth/depthTypes';
+import { SpatialResultProcessor } from './services/spatial/spatialResultProcessor';
+import type { SpatialResult } from './services/spatial/spatialTypes';
 import { TRANSLATIONS, type NavTab } from './i18n/translations';
 import { AssistanceScreen } from './components/AssistanceScreen';
 import { CameraScreen } from './components/CameraScreen';
@@ -76,6 +79,7 @@ export function App(): React.ReactElement {
   const [depthMap, setDepthMap] = useState<DepthMap | null>(null);
   const [depthSourceDataUrl, setDepthSourceDataUrl] = useState<string | null>(null);
   const [depthConfidence, setDepthConfidence] = useState<DepthConfidenceReport | null>(null);
+  const [spatialResult, setSpatialResult] = useState<SpatialResult | null>(null);
   const [detections, setDetections] = useState<readonly Detection[]>([]);
   const [frameSize, setFrameSize] = useState<{ width: number; height: number }>({
     width: 0,
@@ -93,6 +97,12 @@ export function App(): React.ReactElement {
   }
   const latestDetectionsRef = useRef<readonly Detection[]>([]);
   latestDetectionsRef.current = detections;
+  const latestDetectionResultRef = useRef<DetectionResult | null>(null);
+  const latestDepthMapRef = useRef<DepthMap | null>(null);
+  const spatialProcessorRef = useRef<SpatialResultProcessor | null>(null);
+  if (!spatialProcessorRef.current) {
+    spatialProcessorRef.current = new SpatialResultProcessor();
+  }
   const languageRef = useRef<SupportedLanguageCode>(language);
   languageRef.current = language;
 
@@ -141,6 +151,9 @@ export function App(): React.ReactElement {
       clearScheduledDepthFrame();
       captureCanvasRef.current = null;
       depthCaptureCanvasRef.current = null;
+      latestDetectionResultRef.current = null;
+      latestDepthMapRef.current = null;
+      spatialProcessorRef.current?.reset();
       commandExecutorRef.current?.reset();
       cameraService.stopCamera();
       voiceInputService.dispose();
@@ -176,6 +189,10 @@ export function App(): React.ReactElement {
       setDepthMap(null);
       setDepthSourceDataUrl(null);
       setDepthConfidence(null);
+      setSpatialResult(null);
+      latestDetectionResultRef.current = null;
+      latestDepthMapRef.current = null;
+      spatialProcessorRef.current?.reset();
       setFrameSize({ width: 0, height: 0 });
     }
   }, [snapshot.state, clearScheduledFrame, clearScheduledDepthFrame]);
@@ -269,9 +286,16 @@ export function App(): React.ReactElement {
       try {
         const result = await objectDetectionService.detectFrame(captureCanvas);
         if (!cancelled && result) {
+          latestDetectionResultRef.current = result;
           setDetections(result.detections);
           setFrameSize({ width: result.frameWidth, height: result.frameHeight });
           setDetectionMetrics(objectDetectionService.getMetrics());
+          if (latestDepthMapRef.current && spatialProcessorRef.current) {
+            const spatial = spatialProcessorRef.current.process(result, latestDepthMapRef.current);
+            if (spatial) {
+              setSpatialResult(spatial);
+            }
+          }
           if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
             try {
               const foundTarget = commandExecutorRef.current?.notifyDetectionFrame(
@@ -357,10 +381,20 @@ export function App(): React.ReactElement {
       try {
         const result = await depthModelService.inferFrame(captureCanvas);
         if (!cancelled && result) {
+          latestDepthMapRef.current = result;
           setDepthMap(result);
           setDepthSourceDataUrl(captureCanvas.toDataURL('image/jpeg', 0.6));
           setDepthConfidence(estimateDepthConfidence(result, { nowMs: result.timestampMs }));
           setDepthMetrics(depthModelService.getMetrics());
+          if (latestDetectionResultRef.current && spatialProcessorRef.current) {
+            const spatial = spatialProcessorRef.current.process(
+              latestDetectionResultRef.current,
+              result,
+            );
+            if (spatial) {
+              setSpatialResult(spatial);
+            }
+          }
         }
       } catch {
         setIsDepthLoopEnabled(false);
@@ -513,9 +547,12 @@ export function App(): React.ReactElement {
     clearScheduledDepthFrame();
     setIsDepthLoopEnabled(false);
     depthModelService.pause();
+    latestDepthMapRef.current = null;
+    spatialProcessorRef.current?.reset();
     setDepthMap(null);
     setDepthSourceDataUrl(null);
     setDepthConfidence(null);
+    setSpatialResult(null);
   }, [clearScheduledDepthFrame]);
 
   const hasMediaDevices =
@@ -625,6 +662,7 @@ export function App(): React.ReactElement {
             depthConfidence={depthConfidence}
             depthMetrics={depthMetrics}
             depthError={depthError}
+            spatialResult={spatialResult}
             onVideoElement={handleVideoElement}
             onStartCamera={handleStartAssistance}
             onStopCamera={handleStopAssistance}

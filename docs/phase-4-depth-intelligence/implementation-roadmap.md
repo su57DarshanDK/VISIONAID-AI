@@ -1,6 +1,6 @@
-# Depth Intelligence Implementation Roadmap — VISIONAID AI (Phase 4.2)
+# Depth Intelligence Implementation Roadmap — VISIONAID AI (Phase 4.3)
 
-**Current Completed Sub-Phase:** Phase 4.2 (On-Device Depth Estimation Engine & Developer View)
+**Current Completed Sub-Phase:** Phase 4.3 (Intelligent Object-to-Depth Association Engine)
 
 ---
 
@@ -9,9 +9,9 @@
 | Sub-Phase              | Scope                                                                                                                                                                                                                                                                                   | Exit Criteria                                                                     |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | **Phase 4.1** _(Done)_ | Research depth models, licenses, runtimes, hardware trade-offs, calibration & safety architecture                                                                                                                                                                                       | Documentation reviewed, validated, committed & pushed (`f259585`)                 |
-| **Phase 4.2** _(Done)_ | Verified `Depth Anything V2 Small Q8` (`27,258,801` B, `Apache-2.0`); implemented `depthTypes`, `depthPreprocessor`, `depthPostprocessor`, `depthMapUtils`, `depthConfidenceEstimator`, `depthModelService`, async `App.tsx` loop, `DepthDebugPanel`, manifest, download script & tests | Automated checks pass; physical **iPhone 14 Safari** test pending                 |
-| **Phase 4.3**          | Physical iPhone 14 Safari depth benchmark (latency/memory/thermal) + `FastDepth` comparison if needed + `ObjectDepthAssociation` ROI sampling                                                                                                                                           | Real iPhone metrics recorded before wiring depth into speech or main UI           |
-| **Phase 4.4**          | Controlled calibration experiment on physical iPhone 14 (tape-measured reference distances, MAE/AbsRel error bands)                                                                                                                                                                     | Measured error report before enabling any approximate distance labels             |
+| **Phase 4.2** _(Done)_ | Verified `Depth Anything V2 Small Q8` (`27,258,801` B, `Apache-2.0`); implemented `depthTypes`, `depthPreprocessor`, `depthPostprocessor`, `depthMapUtils`, `depthConfidenceEstimator`, `depthModelService`, async `App.tsx` loop, `DepthDebugPanel`, manifest, download script & tests | Automated checks pass; committed & pushed (`2372bd2`)                             |
+| **Phase 4.3** _(Done)_ | Implemented `spatialTypes`, `objectDepthAssociation` (letterbox-aware ROI + trimmed median/IQR), `spatialConfidenceEstimator` (separate from detector confidence), `spatialResultProcessor` (freshness/ordering guard), `SpatialDebugPanel`, and synthetic unit tests                   | Automated checks pass; physical **iPhone 14 Safari** test pending                 |
+| **Phase 4.4**          | Controlled calibration experiment on physical iPhone 14 (tape-measured reference distances, MAE/AbsRel error bands) + real Safari depth/spatial latency profiling                                                                                                                       | Measured error report before enabling any approximate distance labels             |
 | **Phase 4.5**          | Native migration planning (`Core ML FP16` on Apple Neural Engine + `ONNX Runtime Mobile` on Android) inside `apps/mobile`                                                                                                                                                               | Native hardware benchmark plan ready once macOS/Xcode & Android SDK are installed |
 
 ---

@@ -12,10 +12,12 @@ import type {
   DepthMap,
   DepthMetrics,
 } from '../services/depth/depthTypes';
+import type { SpatialResult } from '../services/spatial/spatialTypes';
 import type { TranslationBundle } from '../i18n/translations';
 import { CameraPreview } from './CameraPreview';
 import { DetectionControls } from './DetectionControls';
 import { DepthDebugPanel } from './DepthDebugPanel';
+import { SpatialDebugPanel } from './SpatialDebugPanel';
 
 interface CameraScreenProps {
   readonly snapshot: CameraSnapshot;
@@ -35,6 +37,7 @@ interface CameraScreenProps {
   readonly depthConfidence: DepthConfidenceReport | null;
   readonly depthMetrics: DepthMetrics;
   readonly depthError: string | null;
+  readonly spatialResult: SpatialResult | null;
   readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartCamera: () => void;
   readonly onStopCamera: () => void;
@@ -67,6 +70,7 @@ export function CameraScreen({
   depthConfidence,
   depthMetrics,
   depthError,
+  spatialResult,
   onVideoElement,
   onStartCamera,
   onStopCamera,
@@ -175,6 +179,8 @@ export function CameraScreen({
         onResumeDepth={onResumeDepth}
         onStopDepth={onStopDepth}
       />
+
+      <SpatialDebugPanel spatialResult={spatialResult} highContrast={highContrast} />
     </section>
   );
 }

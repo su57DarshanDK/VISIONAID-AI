@@ -1,6 +1,6 @@
 # Depth Intelligence Architecture — VISIONAID AI (Phase 4.1)
 
-**Status:** Phase 4.2 Core Depth Engine Implemented (Developer Visualization Only — No Metric Distance or Safety Claims)
+**Status:** Phase 4.3 Object-to-Relative-Depth Association Implemented (`apps/web/src/services/spatial/` + `SpatialDebugPanel` — No Metric Distance or Safety Claims)
 
 **Selected Model:** `Depth Anything V2 Small (Q8 Quantized)` (`Apache-2.0`), manifest at [depth_anything_v2_small_q8.json](../../models/manifests/depth_anything_v2_small_q8.json)
 
