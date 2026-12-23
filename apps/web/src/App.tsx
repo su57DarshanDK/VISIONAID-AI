@@ -9,6 +9,12 @@ import type {
   DetectionEngineState,
   DetectionMetrics,
 } from './services/detection/detectionTypes';
+import { speechService } from './services/speech/speechService';
+import type { SpeechStatusSnapshot } from './services/speech/speechTypes';
+import { parseVoiceCommand } from './services/speech/commandParser';
+import { VoiceCommandExecutor } from './services/speech/commandExecutor';
+import { voiceInputService } from './services/speech/voiceInputService';
+import type { SearchTarget, VoiceInputSnapshot } from './services/speech/voiceCommandTypes';
 import { TRANSLATIONS, type NavTab } from './i18n/translations';
 import { AssistanceScreen } from './components/AssistanceScreen';
 import { CameraScreen } from './components/CameraScreen';
@@ -38,6 +44,15 @@ export function App(): React.ReactElement {
   const [detectionMetrics, setDetectionMetrics] = useState<DetectionMetrics>(() =>
     objectDetectionService.getMetrics(),
   );
+  const [speechSnapshot, setSpeechSnapshot] = useState<SpeechStatusSnapshot>(() =>
+    speechService.getSnapshot(),
+  );
+  const [voiceSnapshot, setVoiceSnapshot] = useState<VoiceInputSnapshot>(() =>
+    voiceInputService.getSnapshot(),
+  );
+  const [activeSearchTarget, setActiveSearchTarget] = useState<SearchTarget | null>(null);
+  const [lastCommandFeedback, setLastCommandFeedback] = useState<string | null>(null);
+  const [awaitingStopConfirmation, setAwaitingStopConfirmation] = useState<boolean>(false);
   const [isLoopEnabled, setIsLoopEnabled] = useState<boolean>(false);
   const [detections, setDetections] = useState<readonly Detection[]>([]);
   const [frameSize, setFrameSize] = useState<{ width: number; height: number }>({
@@ -48,6 +63,14 @@ export function App(): React.ReactElement {
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const commandExecutorRef = useRef<VoiceCommandExecutor | null>(null);
+  if (!commandExecutorRef.current) {
+    commandExecutorRef.current = new VoiceCommandExecutor(speechService);
+  }
+  const latestDetectionsRef = useRef<readonly Detection[]>([]);
+  latestDetectionsRef.current = detections;
+  const languageRef = useRef<SupportedLanguageCode>(language);
+  languageRef.current = language;
 
   const t = TRANSLATIONS[language];
 
@@ -69,21 +92,42 @@ export function App(): React.ReactElement {
       setDetectionError(err);
       setDetectionMetrics(objectDetectionService.getMetrics());
     });
+    const unsubscribeSpeech = speechService.subscribe(setSpeechSnapshot);
+    const unsubscribeVoice = voiceInputService.subscribe(setVoiceSnapshot);
 
     return () => {
       unsubscribeCamera();
       unsubscribeDetection();
+      unsubscribeSpeech();
+      unsubscribeVoice();
       clearScheduledFrame();
       captureCanvasRef.current = null;
+      commandExecutorRef.current?.reset();
       cameraService.stopCamera();
+      voiceInputService.dispose();
+      speechService.dispose();
       void objectDetectionService.dispose();
     };
   }, [clearScheduledFrame]);
 
   useEffect(() => {
+    speechService.setLanguage(language);
+    voiceInputService.setLanguage(language);
+  }, [language]);
+
+  useEffect(() => {
+    speechService.setEnabled(voiceWarningEnabled);
+  }, [voiceWarningEnabled]);
+
+  useEffect(() => {
+    speechService.setVolume(speechVolume / 100);
+  }, [speechVolume]);
+
+  useEffect(() => {
     if (snapshot.state !== 'CAMERA_ACTIVE') {
       clearScheduledFrame();
       objectDetectionService.pause();
+      speechService.cancelAll(true);
       setIsLoopEnabled(false);
       setDetections([]);
       setFrameSize({ width: 0, height: 0 });
@@ -95,6 +139,8 @@ export function App(): React.ReactElement {
       if (document.visibilityState === 'hidden') {
         clearScheduledFrame();
         objectDetectionService.pause();
+        voiceInputService.abort();
+        speechService.cancelAll(true);
         setIsLoopEnabled(false);
         if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
           cameraService.stopCamera();
@@ -177,6 +223,19 @@ export function App(): React.ReactElement {
           setDetections(result.detections);
           setFrameSize({ width: result.frameWidth, height: result.frameHeight });
           setDetectionMetrics(objectDetectionService.getMetrics());
+          if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
+            try {
+              const foundTarget = commandExecutorRef.current?.notifyDetectionFrame(
+                result.detections,
+                language,
+              );
+              if (!foundTarget) {
+                speechService.processDetectionResult(result, language);
+              }
+            } catch {
+              // Speech errors must never block or stop the live detection loop.
+            }
+          }
         }
       } catch {
         // Error state and message are already emitted through subscription.
@@ -193,7 +252,7 @@ export function App(): React.ReactElement {
       cancelled = true;
       clearScheduledFrame();
     };
-  }, [snapshot.state, isLoopEnabled, detectionState, clearScheduledFrame]);
+  }, [snapshot.state, isLoopEnabled, detectionState, language, clearScheduledFrame]);
 
   const handleStartAssistance = useCallback(() => {
     void cameraService.startCamera('environment');
@@ -202,13 +261,49 @@ export function App(): React.ReactElement {
   const handleStopAssistance = useCallback(() => {
     clearScheduledFrame();
     objectDetectionService.pause();
+    voiceInputService.abort();
+    commandExecutorRef.current?.reset();
+    setActiveSearchTarget(null);
+    setAwaitingStopConfirmation(false);
+    speechService.cancelAll(true);
     setIsLoopEnabled(false);
     setDetections([]);
     setFrameSize({ width: 0, height: 0 });
     cameraService.stopCamera();
   }, [clearScheduledFrame]);
 
+  useEffect(() => {
+    return voiceInputService.onTranscript((transcript) => {
+      const executor = commandExecutorRef.current;
+      if (!executor) return;
+      const parsed = parseVoiceCommand(transcript, languageRef.current);
+      const outcome = executor.execute(parsed, {
+        language: languageRef.current,
+        latestDetections: latestDetectionsRef.current,
+        onStartAssistance: handleStartAssistance,
+        onStopAssistance: handleStopAssistance,
+      });
+      setLastCommandFeedback(outcome.feedbackText);
+      setActiveSearchTarget(outcome.activeSearchTarget);
+      setAwaitingStopConfirmation(outcome.awaitingStopConfirmation);
+    });
+  }, [handleStartAssistance, handleStopAssistance]);
+
+  const handleStartListening = useCallback(() => {
+    voiceInputService.startListening();
+  }, []);
+
+  const handleStopListening = useCallback(() => {
+    voiceInputService.stopListening();
+  }, []);
+
+  const handleCancelSearch = useCallback(() => {
+    commandExecutorRef.current?.cancelSearch();
+    setActiveSearchTarget(null);
+  }, []);
+
   const handleSwitchCamera = useCallback(() => {
+    speechService.cancelAll(true);
     setDetections([]);
     void cameraService.switchCamera();
   }, []);
@@ -240,6 +335,7 @@ export function App(): React.ReactElement {
     clearScheduledFrame();
     setIsLoopEnabled(false);
     objectDetectionService.pause();
+    speechService.cancelAll(false);
   }, [clearScheduledFrame]);
 
   const handleResumeDetection = useCallback(() => {
@@ -325,6 +421,10 @@ export function App(): React.ReactElement {
             isLoopEnabled={isLoopEnabled}
             detectionMetrics={detectionMetrics}
             detectionError={detectionError}
+            voiceSnapshot={voiceSnapshot}
+            activeSearchTarget={activeSearchTarget}
+            lastCommandFeedback={lastCommandFeedback}
+            awaitingStopConfirmation={awaitingStopConfirmation}
             onVideoElement={handleVideoElement}
             onStartAssistance={handleStartAssistance}
             onStopAssistance={handleStopAssistance}
@@ -332,6 +432,9 @@ export function App(): React.ReactElement {
             onPauseDetection={handlePauseDetection}
             onResumeDetection={handleResumeDetection}
             onClearDetections={handleClearDetections}
+            onStartListening={handleStartListening}
+            onStopListening={handleStopListening}
+            onCancelSearch={handleCancelSearch}
           />
         )}
 
@@ -379,6 +482,7 @@ export function App(): React.ReactElement {
             snapshot={snapshot}
             detectionState={detectionState}
             detectionError={detectionError}
+            speechSnapshot={speechSnapshot}
             isOnline={isOnline}
             hasMediaDevices={hasMediaDevices}
             isSecureContext={isSecureContext}

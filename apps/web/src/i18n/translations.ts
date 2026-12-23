@@ -1,6 +1,7 @@
 import type { SupportedLanguageCode } from '@visionaid/shared-contracts';
 import type { CameraState } from '../services/camera/cameraTypes';
 import type { DetectionEngineState } from '../services/detection/detectionTypes';
+import type { VoiceRecognitionState } from '../services/speech/voiceCommandTypes';
 
 export type NavTab = 'assistance' | 'camera' | 'settings' | 'status';
 
@@ -46,6 +47,19 @@ export interface TranslationBundle {
     readonly cameraRequiredNote: string;
     readonly states: Record<DetectionEngineState, string>;
   };
+  readonly voiceCommands: {
+    readonly heading: string;
+    readonly listenButton: string;
+    readonly stopButton: string;
+    readonly cancelSearchButton: string;
+    readonly searchingLabel: string;
+    readonly transcriptLabel: string;
+    readonly resultLabel: string;
+    readonly unavailableNote: string;
+    readonly confirmStopNote: string;
+    readonly privacyNote: string;
+    readonly states: Record<VoiceRecognitionState, string>;
+  };
   readonly settings: {
     readonly heading: string;
     readonly languageSection: string;
@@ -64,6 +78,8 @@ export interface TranslationBundle {
     readonly connectionStatus: string;
     readonly aiEngineLabel: string;
     readonly aiEngineValue: string;
+    readonly speechLabel: string;
+    readonly voiceUnavailableNote: string;
     readonly online: string;
     readonly offline: string;
     readonly supported: string;
@@ -136,12 +152,32 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
         ERROR: 'Model Error',
       },
     },
+    voiceCommands: {
+      heading: 'Voice Commands',
+      listenButton: 'Listen for Command',
+      stopButton: 'Stop Listening',
+      cancelSearchButton: 'Cancel Search',
+      searchingLabel: 'Searching target',
+      transcriptLabel: 'Heard',
+      resultLabel: 'Response',
+      unavailableNote: 'SpeechRecognition is not available in this browser version.',
+      confirmStopNote: 'Confirmation required: say "confirm stop" or tap Stop Assistance.',
+      privacyNote:
+        'Browser speech recognition may require network services and is not guaranteed offline.',
+      states: {
+        IDLE: 'Ready',
+        LISTENING: 'Listening...',
+        UNAVAILABLE: 'Unavailable',
+        PERMISSION_DENIED: 'Mic Denied',
+        ERROR: 'Mic Error',
+      },
+    },
     settings: {
       heading: 'Settings & Accessibility',
       languageSection: 'Interface Language',
       voiceWarningLabel: 'Voice Warnings Preference',
       voiceWarningNote:
-        'Saved as preference only. Offline speech synthesis is not active in Phase 1.',
+        'Uses browser Web Speech synthesis (en-IN, kn-IN, hi-IN). Voice availability varies and offline speech is not guaranteed.',
       speechVolumeLabel: 'Speech Volume Preference',
       accessibilitySection: 'Display Accessibility',
       highContrastLabel: 'Enhanced High-Contrast Borders',
@@ -155,6 +191,8 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       connectionStatus: 'Network Connection',
       aiEngineLabel: 'AI Detection & Depth Engine',
       aiEngineValue: 'NOT IMPLEMENTED (Phase 2+)',
+      speechLabel: 'Voice Assistance (Web Speech API)',
+      voiceUnavailableNote: 'Voice unavailable for this locale',
       online: 'Online (Local Wi-Fi)',
       offline: 'Offline',
       supported: 'Supported',
@@ -225,11 +263,31 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
         ERROR: 'ಮಾದರಿ ದೋಷ',
       },
     },
+    voiceCommands: {
+      heading: 'ಧ್ವನಿ ಆದೇಶಗಳು',
+      listenButton: 'ಆದೇಶ ಕೇಳಿ',
+      stopButton: 'ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸಿ',
+      cancelSearchButton: 'ಹುಡುಕಾಟ ರದ್ದುಮಾಡಿ',
+      searchingLabel: 'ಹುಡುಕುತ್ತಿರುವ ವಸ್ತು',
+      transcriptLabel: 'ಕೇಳಿಸಿದ್ದು',
+      resultLabel: 'ಪ್ರತಿಕ್ರಿಯೆ',
+      unavailableNote: 'ಈ ಬ್ರೌಸರ್ ಆವೃತ್ತಿಯಲ್ಲಿ SpeechRecognition ಲಭ್ಯವಿಲ್ಲ.',
+      confirmStopNote: 'ದೃಢೀಕರಣ ಅಗತ್ಯವಿದೆ: "ನಿಲ್ಲಿಸಲು ದೃಢೀಕರಿಸಿ" ಎಂದು ಹೇಳಿ ಅಥವಾ ಬಟನ್ ಒತ್ತಿರಿ.',
+      privacyNote: 'ಬ್ರೌಸರ್ ಧ್ವನಿ ಗುರುತಿಸುವಿಕೆಗೆ ನೆಟ್‌ವರ್ಕ್ ಬೇಕಾಗಬಹುದು; ಆಫ್‌ಲೈನ್ ಖಚಿತವಿಲ್ಲ.',
+      states: {
+        IDLE: 'ಸಿದ್ಧ',
+        LISTENING: 'ಕೇಳುತ್ತಿದೆ...',
+        UNAVAILABLE: 'ಲಭ್ಯವಿಲ್ಲ',
+        PERMISSION_DENIED: 'ಮೈಕ್ ನಿರಾಕರಿಸಲಾಗಿದೆ',
+        ERROR: 'ಮೈಕ್ ದೋಷ',
+      },
+    },
     settings: {
       heading: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಮತ್ತು ಪ್ರವೇಶಸಾಧ್ಯತೆ',
       languageSection: 'ಇಂಟರ್ಫೇಸ್ ಭಾಷೆ',
       voiceWarningLabel: 'ಧ್ವನಿ ಎಚ್ಚರಿಕೆ ಆದ್ಯತೆ',
-      voiceWarningNote: 'ಆದ್ಯತೆಯಾಗಿ ಮಾತ್ರ ಉಳಿಸಲಾಗಿದೆ. ಹಂತ 1 ರಲ್ಲಿ ಧ್ವನಿ ಸಂಶ್ಲೇಷಣೆ ಸಕ್ರಿಯವಾಗಿಲ್ಲ.',
+      voiceWarningNote:
+        'ಬ್ರೌಸರ್ Web Speech (en-IN, kn-IN, hi-IN) ಬಳಸುತ್ತದೆ. ಧ್ವನಿ ಲಭ್ಯತೆ ಬದಲಾಗಬಹುದು; ಆಫ್‌ಲೈನ್ ಧ್ವನಿ ಖಚಿತವಿಲ್ಲ.',
       speechVolumeLabel: 'ಧ್ವನಿ ಪರಿಮಾಣ ಆದ್ಯತೆ',
       accessibilitySection: 'ಪ್ರದರ್ಶನ ಪ್ರವೇಶಸಾಧ್ಯತೆ',
       highContrastLabel: 'ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್ ಬಾರ್ಡರ್‌ಗಳು',
@@ -243,6 +301,8 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       connectionStatus: 'ನೆಟ್‌ವರ್ಕ್ ಸಂಪರ್ಕ',
       aiEngineLabel: 'AI ಪತ್ತೆ ಮತ್ತು ಆಳ ಎಂಜಿನ್',
       aiEngineValue: 'ಕಾರ್ಯಗತಗೊಳಿಸಲಾಗಿಲ್ಲ (ಹಂತ 2+)',
+      speechLabel: 'ಧ್ವನಿ ಸಹಾಯ (Web Speech API)',
+      voiceUnavailableNote: 'ಈ ಭಾಷೆಗೆ ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ',
       online: 'ಆನ್‌ಲೈನ್ (ಸ್ಥಳೀಯ Wi-Fi)',
       offline: 'ಆಫ್‌ಲೈನ್',
       supported: 'ಬೆಂಬಲಿತವಾಗಿದೆ',
@@ -313,11 +373,31 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
         ERROR: 'मॉडल त्रुटि',
       },
     },
+    voiceCommands: {
+      heading: 'वॉयस कमांड',
+      listenButton: 'कमांड सुनें',
+      stopButton: 'सुनना बंद करें',
+      cancelSearchButton: 'खोज रद्द करें',
+      searchingLabel: 'खोजी जा रही वस्तु',
+      transcriptLabel: 'सुना गया',
+      resultLabel: 'प्रतिक्रिया',
+      unavailableNote: 'इस ब्राउज़र संस्करण में SpeechRecognition उपलब्ध नहीं है।',
+      confirmStopNote: 'पुष्टि आवश्यक है: "रोकने की पुष्टि करें" बोलें या Stop Assistance दबाएँ।',
+      privacyNote: 'ब्राउज़र वॉइस पहचान के लिए नेटवर्क की आवश्यकता हो सकती है; ऑफ़लाइन गारंटी नहीं है।',
+      states: {
+        IDLE: 'तैयार',
+        LISTENING: 'सुन रहा है...',
+        UNAVAILABLE: 'अनुपलब्ध',
+        PERMISSION_DENIED: 'माइक अस्वीकृत',
+        ERROR: 'माइक त्रुटि',
+      },
+    },
     settings: {
       heading: 'सेटिंग्स और सुगम्यता',
       languageSection: 'इंटरफ़ेस भाषा',
       voiceWarningLabel: 'वॉयस चेतावनी प्राथमिकता',
-      voiceWarningNote: 'केवल प्राथमिकता के रूप में सहेजा गया। चरण 1 में वॉयस संश्लेषण सक्रिय नहीं है।',
+      voiceWarningNote:
+        'ब्राउज़र Web Speech (en-IN, kn-IN, hi-IN) का उपयोग करता है। वॉइस उपलब्धता भिन्न हो सकती है; ऑफ़लाइन वॉइस की गारंटी नहीं है।',
       speechVolumeLabel: 'स्पीच वॉल्यूम प्राथमिकता',
       accessibilitySection: 'डिस्प्ले सुगम्यता',
       highContrastLabel: 'उच्च-कंट्रास्ट बॉर्डर',
@@ -331,6 +411,8 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       connectionStatus: 'नेटवर्क कनेक्शन',
       aiEngineLabel: 'AI डिटेक्शन और डेप्थ इंजन',
       aiEngineValue: 'लागू नहीं (चरण 2+)',
+      speechLabel: 'वॉयस सहायता (Web Speech API)',
+      voiceUnavailableNote: 'इस भाषा के लिए वॉइस उपलब्ध नहीं है',
       online: 'ऑनलाइन (लोकल Wi-Fi)',
       offline: 'ऑफ़लाइन',
       supported: 'समर्थित',

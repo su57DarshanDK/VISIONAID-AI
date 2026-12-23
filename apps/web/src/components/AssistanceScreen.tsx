@@ -7,9 +7,11 @@ import type {
   DetectionEngineState,
   DetectionMetrics,
 } from '../services/detection/detectionTypes';
+import type { SearchTarget, VoiceInputSnapshot } from '../services/speech/voiceCommandTypes';
 import type { TranslationBundle } from '../i18n/translations';
 import { CameraPreview } from './CameraPreview';
 import { DetectionControls } from './DetectionControls';
+import { VoiceCommandPanel } from './VoiceCommandPanel';
 
 interface AssistanceScreenProps {
   readonly snapshot: CameraSnapshot;
@@ -23,6 +25,10 @@ interface AssistanceScreenProps {
   readonly isLoopEnabled: boolean;
   readonly detectionMetrics: DetectionMetrics;
   readonly detectionError: string | null;
+  readonly voiceSnapshot: VoiceInputSnapshot;
+  readonly activeSearchTarget: SearchTarget | null;
+  readonly lastCommandFeedback: string | null;
+  readonly awaitingStopConfirmation: boolean;
   readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartAssistance: () => void;
   readonly onStopAssistance: () => void;
@@ -30,6 +36,9 @@ interface AssistanceScreenProps {
   readonly onPauseDetection: () => void;
   readonly onResumeDetection: () => void;
   readonly onClearDetections: () => void;
+  readonly onStartListening: () => void;
+  readonly onStopListening: () => void;
+  readonly onCancelSearch: () => void;
 }
 
 export function AssistanceScreen({
@@ -44,6 +53,10 @@ export function AssistanceScreen({
   isLoopEnabled,
   detectionMetrics,
   detectionError,
+  voiceSnapshot,
+  activeSearchTarget,
+  lastCommandFeedback,
+  awaitingStopConfirmation,
   onVideoElement,
   onStartAssistance,
   onStopAssistance,
@@ -51,6 +64,9 @@ export function AssistanceScreen({
   onPauseDetection,
   onResumeDetection,
   onClearDetections,
+  onStartListening,
+  onStopListening,
+  onCancelSearch,
 }: AssistanceScreenProps): React.ReactElement {
   const isActive = snapshot.state === 'CAMERA_ACTIVE';
   const isRequesting = snapshot.state === 'REQUESTING_PERMISSION';
@@ -133,6 +149,18 @@ export function AssistanceScreen({
         onPauseDetection={onPauseDetection}
         onResumeDetection={onResumeDetection}
         onClearDetections={onClearDetections}
+      />
+
+      <VoiceCommandPanel
+        voiceSnapshot={voiceSnapshot}
+        activeSearchTarget={activeSearchTarget}
+        lastFeedback={lastCommandFeedback}
+        awaitingStopConfirmation={awaitingStopConfirmation}
+        t={t}
+        highContrast={highContrast}
+        onStartListening={onStartListening}
+        onStopListening={onStopListening}
+        onCancelSearch={onCancelSearch}
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

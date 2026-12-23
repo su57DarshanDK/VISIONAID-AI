@@ -1,12 +1,14 @@
 import React from 'react';
 import type { CameraSnapshot } from '../services/camera/cameraTypes';
 import type { DetectionEngineState } from '../services/detection/detectionTypes';
+import type { SpeechStatusSnapshot } from '../services/speech/speechTypes';
 import type { TranslationBundle } from '../i18n/translations';
 
 interface SystemStatusScreenProps {
   readonly snapshot: CameraSnapshot;
   readonly detectionState: DetectionEngineState;
   readonly detectionError: string | null;
+  readonly speechSnapshot: SpeechStatusSnapshot;
   readonly isOnline: boolean;
   readonly hasMediaDevices: boolean;
   readonly isSecureContext: boolean;
@@ -18,6 +20,7 @@ export function SystemStatusScreen({
   snapshot,
   detectionState,
   detectionError,
+  speechSnapshot,
   isOnline,
   hasMediaDevices,
   isSecureContext,
@@ -64,6 +67,21 @@ export function SystemStatusScreen({
           : detectionState === 'RUNNING' || detectionState === 'READY'
             ? 'text-emerald-300'
             : 'text-cyan-300',
+    },
+    {
+      id: 'speech-engine',
+      label: t.status.speechLabel,
+      value: !speechSnapshot.supported
+        ? `UNAVAILABLE (${speechSnapshot.activeLocale})`
+        : speechSnapshot.voiceAvailable
+          ? `${speechSnapshot.state} (${speechSnapshot.activeLocale} — ${speechSnapshot.voiceName})`
+          : `${speechSnapshot.state} (${speechSnapshot.activeLocale} — ${t.status.voiceUnavailableNote})`,
+      tone:
+        !speechSnapshot.supported || speechSnapshot.state === 'ERROR'
+          ? 'text-rose-300'
+          : speechSnapshot.voiceAvailable
+            ? 'text-emerald-300'
+            : 'text-amber-300',
     },
     {
       id: 'ai-engine',
