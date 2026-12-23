@@ -2,16 +2,34 @@ import React from 'react';
 import { Camera, Globe, MicOff, Play, Square } from 'lucide-react';
 import { SUPPORTED_LANGUAGES, type SupportedLanguageCode } from '@visionaid/shared-contracts';
 import type { CameraSnapshot } from '../services/camera/cameraTypes';
+import type {
+  Detection,
+  DetectionEngineState,
+  DetectionMetrics,
+} from '../services/detection/detectionTypes';
 import type { TranslationBundle } from '../i18n/translations';
 import { CameraPreview } from './CameraPreview';
+import { DetectionControls } from './DetectionControls';
 
 interface AssistanceScreenProps {
   readonly snapshot: CameraSnapshot;
   readonly language: SupportedLanguageCode;
   readonly t: TranslationBundle;
   readonly highContrast: boolean;
+  readonly detections: readonly Detection[];
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+  readonly detectionState: DetectionEngineState;
+  readonly isLoopEnabled: boolean;
+  readonly detectionMetrics: DetectionMetrics;
+  readonly detectionError: string | null;
+  readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartAssistance: () => void;
   readonly onStopAssistance: () => void;
+  readonly onStartDetection: () => void;
+  readonly onPauseDetection: () => void;
+  readonly onResumeDetection: () => void;
+  readonly onClearDetections: () => void;
 }
 
 export function AssistanceScreen({
@@ -19,8 +37,20 @@ export function AssistanceScreen({
   language,
   t,
   highContrast,
+  detections,
+  frameWidth,
+  frameHeight,
+  detectionState,
+  isLoopEnabled,
+  detectionMetrics,
+  detectionError,
+  onVideoElement,
   onStartAssistance,
   onStopAssistance,
+  onStartDetection,
+  onPauseDetection,
+  onResumeDetection,
+  onClearDetections,
 }: AssistanceScreenProps): React.ReactElement {
   const isActive = snapshot.state === 'CAMERA_ACTIVE';
   const isRequesting = snapshot.state === 'REQUESTING_PERMISSION';
@@ -55,7 +85,16 @@ export function AssistanceScreen({
         </div>
       </div>
 
-      <CameraPreview snapshot={snapshot} t={t} highContrast={highContrast} compact />
+      <CameraPreview
+        snapshot={snapshot}
+        t={t}
+        highContrast={highContrast}
+        compact
+        detections={detections}
+        frameWidth={frameWidth}
+        frameHeight={frameHeight}
+        onVideoElement={onVideoElement}
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <button
@@ -80,6 +119,21 @@ export function AssistanceScreen({
           <span>{t.assistance.stopButton}</span>
         </button>
       </div>
+
+      <DetectionControls
+        cameraActive={isActive}
+        detectionState={detectionState}
+        isLoopEnabled={isLoopEnabled}
+        detectionCount={detections.length}
+        metrics={detectionMetrics}
+        errorMessage={detectionError}
+        t={t}
+        highContrast={highContrast}
+        onStartDetection={onStartDetection}
+        onPauseDetection={onPauseDetection}
+        onResumeDetection={onResumeDetection}
+        onClearDetections={onClearDetections}
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className={`rounded-xl bg-navyCard p-3.5 ${cardBorder}`}>

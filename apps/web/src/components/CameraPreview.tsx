@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Camera, CameraOff, Loader2, ShieldAlert } from 'lucide-react';
 import type { CameraSnapshot } from '../services/camera/cameraTypes';
+import type { Detection } from '../services/detection/detectionTypes';
+import { mapBoxToObjectCover } from '../services/detection/overlayMapping';
 import type { TranslationBundle } from '../i18n/translations';
 
 interface CameraPreviewProps {
@@ -8,6 +10,10 @@ interface CameraPreviewProps {
   readonly t: TranslationBundle;
   readonly highContrast: boolean;
   readonly compact?: boolean;
+  readonly detections?: readonly Detection[];
+  readonly frameWidth?: number;
+  readonly frameHeight?: number;
+  readonly onVideoElement?: (videoEl: HTMLVideoElement | null) => void;
 }
 
 export function CameraPreview({
@@ -15,8 +21,52 @@ export function CameraPreview({
   t,
   highContrast,
   compact = false,
+  detections = [],
+  frameWidth = 0,
+  frameHeight = 0,
+  onVideoElement,
 }: CameraPreviewProps): React.ReactElement {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    onVideoElement?.(videoEl);
+    return () => {
+      onVideoElement?.(null);
+    };
+  }, [onVideoElement]);
+
+  useEffect(() => {
+    const containerEl = containerRef.current;
+    if (!containerEl) return;
+
+    const updateSize = () => {
+      const rect = containerEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setContainerSize({ width: rect.width, height: rect.height });
+      }
+    };
+
+    updateSize();
+
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(updateSize);
+      observer.observe(containerEl);
+      return () => {
+        observer.disconnect();
+      };
+    }
+
+    window.addEventListener('resize', updateSize);
+    return () => {
+      window.removeEventListener('resize', updateSize);
+    };
+  }, []);
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -43,8 +93,14 @@ export function CameraPreview({
   const heightClass = compact ? 'h-72 sm:h-80' : 'h-96 sm:h-[28rem]';
   const borderClass = highContrast ? 'border-2 border-cyan-300' : 'border border-navyBorder';
 
+  const effectiveSourceW = frameWidth > 0 ? frameWidth : (videoRef.current?.videoWidth ?? 0);
+  const effectiveSourceH = frameHeight > 0 ? frameHeight : (videoRef.current?.videoHeight ?? 0);
+  const effectiveContainerW = containerSize.width > 0 ? containerSize.width : effectiveSourceW;
+  const effectiveContainerH = containerSize.height > 0 ? containerSize.height : effectiveSourceH;
+
   return (
     <div
+      ref={containerRef}
       className={`relative w-full ${heightClass} overflow-hidden rounded-2xl bg-slate-950 ${borderClass} shadow-lg`}
       aria-label={t.camera.stateLabel + ': ' + t.camera.states[snapshot.state]}
     >
@@ -58,6 +114,50 @@ export function CameraPreview({
           isLive ? 'opacity-100' : 'opacity-0'
         }`}
       />
+
+      {isLive && detections.length > 0 && effectiveSourceW > 0 && effectiveSourceH > 0 && (
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+          aria-label={`Detected objects overlay: ${detections.length}`}
+        >
+          {detections.map((detection) => {
+            const rect = mapBoxToObjectCover(
+              detection.box,
+              effectiveSourceW,
+              effectiveSourceH,
+              effectiveContainerW,
+              effectiveContainerH,
+            );
+            if (!rect) return null;
+            const confidencePct = Math.round(detection.confidence * 100);
+            return (
+              <div
+                key={detection.id}
+                data-testid="detection-box"
+                style={{
+                  left: `${rect.left}%`,
+                  top: `${rect.top}%`,
+                  width: `${rect.width}%`,
+                  height: `${rect.height}%`,
+                }}
+                className={`absolute rounded-lg border-2 ${
+                  highContrast
+                    ? 'border-yellow-300 bg-yellow-300/10'
+                    : 'border-cyan-400 bg-cyan-400/10'
+                }`}
+              >
+                <span
+                  className={`absolute left-0 top-0 -translate-y-full rounded-t-md px-2 py-0.5 text-xs font-bold whitespace-nowrap shadow ${
+                    highContrast ? 'bg-yellow-300 text-slate-950' : 'bg-cyan-400 text-slate-950'
+                  }`}
+                >
+                  {detection.label} {confidencePct}%
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {!isLive && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">

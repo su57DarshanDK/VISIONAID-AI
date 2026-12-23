@@ -24,6 +24,8 @@ coverage/
 *.keystore
 apps/web/certs/
 apps/web/dist/
+apps/web/public/ort/
+apps/web/public/models/
 
 # React Native / iOS
 apps/mobile/ios/Pods/

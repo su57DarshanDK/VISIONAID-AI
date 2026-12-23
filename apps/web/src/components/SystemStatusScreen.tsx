@@ -1,9 +1,12 @@
 import React from 'react';
 import type { CameraSnapshot } from '../services/camera/cameraTypes';
+import type { DetectionEngineState } from '../services/detection/detectionTypes';
 import type { TranslationBundle } from '../i18n/translations';
 
 interface SystemStatusScreenProps {
   readonly snapshot: CameraSnapshot;
+  readonly detectionState: DetectionEngineState;
+  readonly detectionError: string | null;
   readonly isOnline: boolean;
   readonly hasMediaDevices: boolean;
   readonly isSecureContext: boolean;
@@ -13,6 +16,8 @@ interface SystemStatusScreenProps {
 
 export function SystemStatusScreen({
   snapshot,
+  detectionState,
+  detectionError,
   isOnline,
   hasMediaDevices,
   isSecureContext,
@@ -46,6 +51,19 @@ export function SystemStatusScreen({
       label: t.status.connectionStatus,
       value: isOnline ? t.status.online : t.status.offline,
       tone: isOnline ? 'text-emerald-300' : 'text-amber-300',
+    },
+    {
+      id: 'detection-state',
+      label: t.detection.heading,
+      value: detectionError
+        ? `${t.detection.states[detectionState]}: ${detectionError}`
+        : `${t.detection.states[detectionState]} (${detectionState})`,
+      tone:
+        detectionState === 'ERROR'
+          ? 'text-rose-300'
+          : detectionState === 'RUNNING' || detectionState === 'READY'
+            ? 'text-emerald-300'
+            : 'text-cyan-300',
     },
     {
       id: 'ai-engine',

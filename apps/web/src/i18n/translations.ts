@@ -1,5 +1,6 @@
 import type { SupportedLanguageCode } from '@visionaid/shared-contracts';
 import type { CameraState } from '../services/camera/cameraTypes';
+import type { DetectionEngineState } from '../services/detection/detectionTypes';
 
 export type NavTab = 'assistance' | 'camera' | 'settings' | 'status';
 
@@ -31,6 +32,19 @@ export interface TranslationBundle {
     readonly rearLabel: string;
     readonly frontLabel: string;
     readonly states: Record<CameraState, string>;
+  };
+  readonly detection: {
+    readonly heading: string;
+    readonly startButton: string;
+    readonly pauseButton: string;
+    readonly resumeButton: string;
+    readonly retryButton: string;
+    readonly clearButton: string;
+    readonly countLabel: string;
+    readonly latencyLabel: string;
+    readonly fpsLabel: string;
+    readonly cameraRequiredNote: string;
+    readonly states: Record<DetectionEngineState, string>;
   };
   readonly settings: {
     readonly heading: string;
@@ -102,6 +116,26 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
         STOPPED: 'Stopped',
       },
     },
+    detection: {
+      heading: 'Object Detection (On-Device)',
+      startButton: 'Start Detection',
+      pauseButton: 'Pause Detection',
+      resumeButton: 'Resume Detection',
+      retryButton: 'Retry Model',
+      clearButton: 'Clear Detections',
+      countLabel: 'Objects',
+      latencyLabel: 'Latency',
+      fpsLabel: 'FPS',
+      cameraRequiredNote: 'Start the camera to enable local object detection.',
+      states: {
+        IDLE: 'AI Idle',
+        LOADING_MODEL: 'AI Initializing...',
+        READY: 'AI Ready',
+        RUNNING: 'Detecting',
+        PAUSED: 'Paused',
+        ERROR: 'Model Error',
+      },
+    },
     settings: {
       heading: 'Settings & Accessibility',
       languageSection: 'Interface Language',
@@ -171,6 +205,26 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
         STOPPED: 'ನಿಲ್ಲಿಸಲಾಗಿದೆ',
       },
     },
+    detection: {
+      heading: 'ವಸ್ತು ಪತ್ತೆ (ಸಾಧನದಲ್ಲಿ)',
+      startButton: 'ಪತ್ತೆ ಪ್ರಾರಂಭಿಸಿ',
+      pauseButton: 'ಪತ್ತೆ ವಿರಾಮಗೊಳಿಸಿ',
+      resumeButton: 'ಪತ್ತೆ ಮುಂದುವರಿಸಿ',
+      retryButton: 'ಮಾದರಿ ಮರುಪ್ರಯತ್ನಿಸಿ',
+      clearButton: 'ಫಲಿತಾಂಶ ತೆರವುಗೊಳಿಸಿ',
+      countLabel: 'ವಸ್ತುಗಳು',
+      latencyLabel: 'ವಿಳಂಬ',
+      fpsLabel: 'FPS',
+      cameraRequiredNote: 'ಸ್ಥಳೀಯ ವಸ್ತು ಪತ್ತೆಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ಕ್ಯಾಮೆರಾ ಪ್ರಾರಂಭಿಸಿ.',
+      states: {
+        IDLE: 'AI ನಿಷ್ಕ್ರಿಯ',
+        LOADING_MODEL: 'AI ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ...',
+        READY: 'AI ಸಿದ್ಧ',
+        RUNNING: 'ಪತ್ತೆಯಾಗುತ್ತಿದೆ',
+        PAUSED: 'ವಿರಾಮದಲ್ಲಿದೆ',
+        ERROR: 'ಮಾದರಿ ದೋಷ',
+      },
+    },
     settings: {
       heading: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಮತ್ತು ಪ್ರವೇಶಸಾಧ್ಯತೆ',
       languageSection: 'ಇಂಟರ್ಫೇಸ್ ಭಾಷೆ',
@@ -237,6 +291,26 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
         CAMERA_UNAVAILABLE: 'कैमरा उपलब्ध नहीं',
         CAMERA_ERROR: 'कैमरा त्रुटि',
         STOPPED: 'रोका गया',
+      },
+    },
+    detection: {
+      heading: 'वस्तु पहचान (डिवाइस पर)',
+      startButton: 'पहचान शुरू करें',
+      pauseButton: 'पहचान रोकें',
+      resumeButton: 'पहचान फिर से शुरू करें',
+      retryButton: 'मॉडल पुनः प्रयास करें',
+      clearButton: 'परिणाम साफ़ करें',
+      countLabel: 'वस्तुएँ',
+      latencyLabel: 'विलंबता',
+      fpsLabel: 'FPS',
+      cameraRequiredNote: 'स्थानीय वस्तु पहचान शुरू करने के लिए कैमरा चालू करें।',
+      states: {
+        IDLE: 'AI निष्क्रिय',
+        LOADING_MODEL: 'AI प्रारंभ हो रहा है...',
+        READY: 'AI तैयार',
+        RUNNING: 'पहचान जारी',
+        PAUSED: 'रुका हुआ',
+        ERROR: 'मॉडल त्रुटि',
       },
     },
     settings: {

@@ -1,25 +1,55 @@
 import React from 'react';
 import { Play, RefreshCw, Square } from 'lucide-react';
 import type { CameraSnapshot } from '../services/camera/cameraTypes';
+import type {
+  Detection,
+  DetectionEngineState,
+  DetectionMetrics,
+} from '../services/detection/detectionTypes';
 import type { TranslationBundle } from '../i18n/translations';
 import { CameraPreview } from './CameraPreview';
+import { DetectionControls } from './DetectionControls';
 
 interface CameraScreenProps {
   readonly snapshot: CameraSnapshot;
   readonly t: TranslationBundle;
   readonly highContrast: boolean;
+  readonly detections: readonly Detection[];
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+  readonly detectionState: DetectionEngineState;
+  readonly isLoopEnabled: boolean;
+  readonly detectionMetrics: DetectionMetrics;
+  readonly detectionError: string | null;
+  readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartCamera: () => void;
   readonly onStopCamera: () => void;
   readonly onSwitchCamera: () => void;
+  readonly onStartDetection: () => void;
+  readonly onPauseDetection: () => void;
+  readonly onResumeDetection: () => void;
+  readonly onClearDetections: () => void;
 }
 
 export function CameraScreen({
   snapshot,
   t,
   highContrast,
+  detections,
+  frameWidth,
+  frameHeight,
+  detectionState,
+  isLoopEnabled,
+  detectionMetrics,
+  detectionError,
+  onVideoElement,
   onStartCamera,
   onStopCamera,
   onSwitchCamera,
+  onStartDetection,
+  onPauseDetection,
+  onResumeDetection,
+  onClearDetections,
 }: CameraScreenProps): React.ReactElement {
   const isActive = snapshot.state === 'CAMERA_ACTIVE';
   const isRequesting = snapshot.state === 'REQUESTING_PERMISSION';
@@ -44,7 +74,15 @@ export function CameraScreen({
         )}
       </div>
 
-      <CameraPreview snapshot={snapshot} t={t} highContrast={highContrast} />
+      <CameraPreview
+        snapshot={snapshot}
+        t={t}
+        highContrast={highContrast}
+        detections={detections}
+        frameWidth={frameWidth}
+        frameHeight={frameHeight}
+        onVideoElement={onVideoElement}
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button
@@ -77,6 +115,21 @@ export function CameraScreen({
           <span>{t.camera.stopCamera}</span>
         </button>
       </div>
+
+      <DetectionControls
+        cameraActive={isActive}
+        detectionState={detectionState}
+        isLoopEnabled={isLoopEnabled}
+        detectionCount={detections.length}
+        metrics={detectionMetrics}
+        errorMessage={detectionError}
+        t={t}
+        highContrast={highContrast}
+        onStartDetection={onStartDetection}
+        onPauseDetection={onPauseDetection}
+        onResumeDetection={onResumeDetection}
+        onClearDetections={onClearDetections}
+      />
     </section>
   );
 }

@@ -1,13 +1,21 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Camera, Settings, ShieldCheck } from 'lucide-react';
 import type { SupportedLanguageCode } from '@visionaid/shared-contracts';
 import { cameraService } from './services/camera/cameraService';
 import type { CameraSnapshot } from './services/camera/cameraTypes';
+import { objectDetectionService } from './services/detection/objectDetectionService';
+import type {
+  Detection,
+  DetectionEngineState,
+  DetectionMetrics,
+} from './services/detection/detectionTypes';
 import { TRANSLATIONS, type NavTab } from './i18n/translations';
 import { AssistanceScreen } from './components/AssistanceScreen';
 import { CameraScreen } from './components/CameraScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SystemStatusScreen } from './components/SystemStatusScreen';
+
+const INFERENCE_INTERVAL_MS = 120;
 
 export function App(): React.ReactElement {
   const [activeTab, setActiveTab] = useState<NavTab>('assistance');
@@ -21,23 +29,76 @@ export function App(): React.ReactElement {
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
+  const [detectionState, setDetectionState] = useState<DetectionEngineState>(() =>
+    objectDetectionService.getState(),
+  );
+  const [detectionError, setDetectionError] = useState<string | null>(() =>
+    objectDetectionService.getLastError(),
+  );
+  const [detectionMetrics, setDetectionMetrics] = useState<DetectionMetrics>(() =>
+    objectDetectionService.getMetrics(),
+  );
+  const [isLoopEnabled, setIsLoopEnabled] = useState<boolean>(false);
+  const [detections, setDetections] = useState<readonly Detection[]>([]);
+  const [frameSize, setFrameSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const timerRef = useRef<number | null>(null);
+
   const t = TRANSLATIONS[language];
 
-  useEffect(() => {
-    const unsubscribe = cameraService.subscribe(setSnapshot);
-    return () => {
-      unsubscribe();
-      cameraService.stopCamera();
-    };
+  const handleVideoElement = useCallback((el: HTMLVideoElement | null) => {
+    videoElRef.current = el;
+  }, []);
+
+  const clearScheduledFrame = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
+    const unsubscribeCamera = cameraService.subscribe(setSnapshot);
+    const unsubscribeDetection = objectDetectionService.subscribe((nextState, err) => {
+      setDetectionState(nextState);
+      setDetectionError(err);
+      setDetectionMetrics(objectDetectionService.getMetrics());
+    });
+
+    return () => {
+      unsubscribeCamera();
+      unsubscribeDetection();
+      clearScheduledFrame();
+      captureCanvasRef.current = null;
+      cameraService.stopCamera();
+      void objectDetectionService.dispose();
+    };
+  }, [clearScheduledFrame]);
+
+  useEffect(() => {
+    if (snapshot.state !== 'CAMERA_ACTIVE') {
+      clearScheduledFrame();
+      objectDetectionService.pause();
+      setIsLoopEnabled(false);
+      setDetections([]);
+      setFrameSize({ width: 0, height: 0 });
+    }
+  }, [snapshot.state, clearScheduledFrame]);
+
+  useEffect(() => {
     const handleVisibilityChange = () => {
-      if (
-        document.visibilityState === 'hidden' &&
-        cameraService.getSnapshot().state === 'CAMERA_ACTIVE'
-      ) {
-        cameraService.stopCamera();
+      if (document.visibilityState === 'hidden') {
+        clearScheduledFrame();
+        objectDetectionService.pause();
+        setIsLoopEnabled(false);
+        if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
+          cameraService.stopCamera();
+        }
       }
     };
     const handleOnline = () => setIsOnline(true);
@@ -52,18 +113,145 @@ export function App(): React.ReactElement {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [clearScheduledFrame]);
+
+  useEffect(() => {
+    const shouldRun =
+      snapshot.state === 'CAMERA_ACTIVE' &&
+      isLoopEnabled &&
+      (detectionState === 'READY' || detectionState === 'RUNNING');
+
+    if (!shouldRun) {
+      clearScheduledFrame();
+      return;
+    }
+
+    let cancelled = false;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      timerRef.current = window.setTimeout(() => {
+        void runSingleFrame();
+      }, INFERENCE_INTERVAL_MS);
+    };
+
+    const runSingleFrame = async () => {
+      if (cancelled || cameraService.getSnapshot().state !== 'CAMERA_ACTIVE') {
+        return;
+      }
+
+      const videoEl = videoElRef.current;
+      if (
+        !videoEl ||
+        videoEl.readyState < 2 ||
+        videoEl.videoWidth <= 0 ||
+        videoEl.videoHeight <= 0
+      ) {
+        scheduleNext();
+        return;
+      }
+
+      let captureCanvas = captureCanvasRef.current;
+      if (!captureCanvas) {
+        captureCanvas = document.createElement('canvas');
+        captureCanvasRef.current = captureCanvas;
+      }
+      if (captureCanvas.width !== videoEl.videoWidth) {
+        captureCanvas.width = videoEl.videoWidth;
+      }
+      if (captureCanvas.height !== videoEl.videoHeight) {
+        captureCanvas.height = videoEl.videoHeight;
+      }
+
+      const ctx = captureCanvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) {
+        scheduleNext();
+        return;
+      }
+
+      ctx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
+
+      try {
+        const result = await objectDetectionService.detectFrame(captureCanvas);
+        if (!cancelled && result) {
+          setDetections(result.detections);
+          setFrameSize({ width: result.frameWidth, height: result.frameHeight });
+          setDetectionMetrics(objectDetectionService.getMetrics());
+        }
+      } catch {
+        // Error state and message are already emitted through subscription.
+        setIsLoopEnabled(false);
+        return;
+      }
+
+      scheduleNext();
+    };
+
+    scheduleNext();
+
+    return () => {
+      cancelled = true;
+      clearScheduledFrame();
+    };
+  }, [snapshot.state, isLoopEnabled, detectionState, clearScheduledFrame]);
 
   const handleStartAssistance = useCallback(() => {
     void cameraService.startCamera('environment');
   }, []);
 
   const handleStopAssistance = useCallback(() => {
+    clearScheduledFrame();
+    objectDetectionService.pause();
+    setIsLoopEnabled(false);
+    setDetections([]);
+    setFrameSize({ width: 0, height: 0 });
     cameraService.stopCamera();
-  }, []);
+  }, [clearScheduledFrame]);
 
   const handleSwitchCamera = useCallback(() => {
+    setDetections([]);
     void cameraService.switchCamera();
+  }, []);
+
+  const handleStartDetection = useCallback(() => {
+    if (cameraService.getSnapshot().state !== 'CAMERA_ACTIVE') {
+      return;
+    }
+
+    setDetectionError(null);
+    void (async () => {
+      try {
+        if (objectDetectionService.getState() === 'PAUSED') {
+          objectDetectionService.resume();
+        } else {
+          await objectDetectionService.initialize();
+        }
+        if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
+          setIsLoopEnabled(true);
+        }
+      } catch {
+        // State and error message are emitted by objectDetectionService.
+        setIsLoopEnabled(false);
+      }
+    })();
+  }, []);
+
+  const handlePauseDetection = useCallback(() => {
+    clearScheduledFrame();
+    setIsLoopEnabled(false);
+    objectDetectionService.pause();
+  }, [clearScheduledFrame]);
+
+  const handleResumeDetection = useCallback(() => {
+    if (cameraService.getSnapshot().state !== 'CAMERA_ACTIVE') {
+      return;
+    }
+    objectDetectionService.resume();
+    setIsLoopEnabled(true);
+  }, []);
+
+  const handleClearDetections = useCallback(() => {
+    setDetections([]);
   }, []);
 
   const hasMediaDevices =
@@ -120,7 +308,8 @@ export function App(): React.ReactElement {
         </div>
 
         <div className="sr-only" aria-live="polite" role="status">
-          {t.camera.stateLabel}: {t.camera.states[snapshot.state]}
+          {t.camera.stateLabel}: {t.camera.states[snapshot.state]}. {t.detection.heading}:{' '}
+          {t.detection.states[detectionState]}.
         </div>
 
         {activeTab === 'assistance' && (
@@ -129,8 +318,20 @@ export function App(): React.ReactElement {
             language={language}
             t={t}
             highContrast={highContrast}
+            detections={detections}
+            frameWidth={frameSize.width}
+            frameHeight={frameSize.height}
+            detectionState={detectionState}
+            isLoopEnabled={isLoopEnabled}
+            detectionMetrics={detectionMetrics}
+            detectionError={detectionError}
+            onVideoElement={handleVideoElement}
             onStartAssistance={handleStartAssistance}
             onStopAssistance={handleStopAssistance}
+            onStartDetection={handleStartDetection}
+            onPauseDetection={handlePauseDetection}
+            onResumeDetection={handleResumeDetection}
+            onClearDetections={handleClearDetections}
           />
         )}
 
@@ -139,9 +340,21 @@ export function App(): React.ReactElement {
             snapshot={snapshot}
             t={t}
             highContrast={highContrast}
+            detections={detections}
+            frameWidth={frameSize.width}
+            frameHeight={frameSize.height}
+            detectionState={detectionState}
+            isLoopEnabled={isLoopEnabled}
+            detectionMetrics={detectionMetrics}
+            detectionError={detectionError}
+            onVideoElement={handleVideoElement}
             onStartCamera={handleStartAssistance}
             onStopCamera={handleStopAssistance}
             onSwitchCamera={handleSwitchCamera}
+            onStartDetection={handleStartDetection}
+            onPauseDetection={handlePauseDetection}
+            onResumeDetection={handleResumeDetection}
+            onClearDetections={handleClearDetections}
           />
         )}
 
@@ -164,6 +377,8 @@ export function App(): React.ReactElement {
         {activeTab === 'status' && (
           <SystemStatusScreen
             snapshot={snapshot}
+            detectionState={detectionState}
+            detectionError={detectionError}
             isOnline={isOnline}
             hasMediaDevices={hasMediaDevices}
             isSecureContext={isSecureContext}
