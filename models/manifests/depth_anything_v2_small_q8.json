@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "depth-anything-v2-small-q8-onnx",
+  "name": "Depth Anything V2 Small (Q8 Quantized)",
+  "version": "onnx-community/depth-anything-v2-small (main)",
+  "license": "Apache-2.0",
+  "sourceUrl": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model_quantized.onnx",
+  "preprocessorConfigUrl": "https://huggingface.co/onnx-community/depth-anything-v2-small/raw/main/preprocessor_config.json",
+  "sha256": "FCF51F1B230362B28690BB9D1809BF0431F29CAD20534E3F589BD7285547F20D",
+  "sizeBytes": 27258801,
+  "runtime": "onnxruntime-web (wasm, single-threaded)",
+  "input": {
+    "name": "pixel_values",
+    "defaultShape": [1, 3, 252, 252],
+    "upstreamReferenceShape": [1, 3, 518, 518],
+    "multipleOf": 14,
+    "dtype": "float32",
+    "colorOrder": "RGB",
+    "rescaleFactor": 0.00392156862745098,
+    "imageMean": [0.485, 0.456, 0.406],
+    "imageStd": [0.229, 0.224, 0.225]
+  },
+  "output": {
+    "name": "predicted_depth",
+    "defaultShape": [1, 252, 252],
+    "dtype": "float32",
+    "kind": "relative-inverse",
+    "note": "Affine-invariant relative inverse depth. Higher values represent closer regions within a frame. NOT metric meters."
+  }
+}

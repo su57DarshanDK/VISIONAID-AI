@@ -1,6 +1,8 @@
 # Depth Intelligence Architecture — VISIONAID AI (Phase 4.1)
 
-**Status:** Proposed Architecture Specification (Not Yet Implemented)
+**Status:** Phase 4.2 Core Depth Engine Implemented (Developer Visualization Only — No Metric Distance or Safety Claims)
+
+**Selected Model:** `Depth Anything V2 Small (Q8 Quantized)` (`Apache-2.0`), manifest at [depth_anything_v2_small_q8.json](../../models/manifests/depth_anything_v2_small_q8.json)
 
 **Design Goal:** Add monocular depth estimation alongside the existing Phase 2 YOLOX-Nano object detector and Phase 3 speech pipeline **without** blocking frame detection, camera preview, or voice commands.
 

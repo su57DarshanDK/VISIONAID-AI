@@ -15,6 +15,14 @@ import { parseVoiceCommand } from './services/speech/commandParser';
 import { VoiceCommandExecutor } from './services/speech/commandExecutor';
 import { voiceInputService } from './services/speech/voiceInputService';
 import type { SearchTarget, VoiceInputSnapshot } from './services/speech/voiceCommandTypes';
+import { depthModelService } from './services/depth/depthModelService';
+import { estimateDepthConfidence } from './services/depth/depthConfidenceEstimator';
+import type {
+  DepthConfidenceReport,
+  DepthEngineState,
+  DepthMap,
+  DepthMetrics,
+} from './services/depth/depthTypes';
 import { TRANSLATIONS, type NavTab } from './i18n/translations';
 import { AssistanceScreen } from './components/AssistanceScreen';
 import { CameraScreen } from './components/CameraScreen';
@@ -22,6 +30,7 @@ import { SettingsScreen } from './components/SettingsScreen';
 import { SystemStatusScreen } from './components/SystemStatusScreen';
 
 const INFERENCE_INTERVAL_MS = 120;
+const DEPTH_INTERVAL_MS = 1000;
 
 export function App(): React.ReactElement {
   const [activeTab, setActiveTab] = useState<NavTab>('assistance');
@@ -54,6 +63,19 @@ export function App(): React.ReactElement {
   const [lastCommandFeedback, setLastCommandFeedback] = useState<string | null>(null);
   const [awaitingStopConfirmation, setAwaitingStopConfirmation] = useState<boolean>(false);
   const [isLoopEnabled, setIsLoopEnabled] = useState<boolean>(false);
+  const [depthState, setDepthState] = useState<DepthEngineState>(() =>
+    depthModelService.getState(),
+  );
+  const [depthError, setDepthError] = useState<string | null>(() =>
+    depthModelService.getLastError(),
+  );
+  const [depthMetrics, setDepthMetrics] = useState<DepthMetrics>(() =>
+    depthModelService.getMetrics(),
+  );
+  const [isDepthLoopEnabled, setIsDepthLoopEnabled] = useState<boolean>(false);
+  const [depthMap, setDepthMap] = useState<DepthMap | null>(null);
+  const [depthSourceDataUrl, setDepthSourceDataUrl] = useState<string | null>(null);
+  const [depthConfidence, setDepthConfidence] = useState<DepthConfidenceReport | null>(null);
   const [detections, setDetections] = useState<readonly Detection[]>([]);
   const [frameSize, setFrameSize] = useState<{ width: number; height: number }>({
     width: 0,
@@ -62,7 +84,9 @@ export function App(): React.ReactElement {
 
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const depthCaptureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const depthTimerRef = useRef<number | null>(null);
   const commandExecutorRef = useRef<VoiceCommandExecutor | null>(null);
   if (!commandExecutorRef.current) {
     commandExecutorRef.current = new VoiceCommandExecutor(speechService);
@@ -85,6 +109,13 @@ export function App(): React.ReactElement {
     }
   }, []);
 
+  const clearScheduledDepthFrame = useCallback(() => {
+    if (depthTimerRef.current !== null) {
+      window.clearTimeout(depthTimerRef.current);
+      depthTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     const unsubscribeCamera = cameraService.subscribe(setSnapshot);
     const unsubscribeDetection = objectDetectionService.subscribe((nextState, err) => {
@@ -94,21 +125,30 @@ export function App(): React.ReactElement {
     });
     const unsubscribeSpeech = speechService.subscribe(setSpeechSnapshot);
     const unsubscribeVoice = voiceInputService.subscribe(setVoiceSnapshot);
+    const unsubscribeDepth = depthModelService.subscribe((nextState, err) => {
+      setDepthState(nextState);
+      setDepthError(err);
+      setDepthMetrics(depthModelService.getMetrics());
+    });
 
     return () => {
       unsubscribeCamera();
       unsubscribeDetection();
       unsubscribeSpeech();
       unsubscribeVoice();
+      unsubscribeDepth();
       clearScheduledFrame();
+      clearScheduledDepthFrame();
       captureCanvasRef.current = null;
+      depthCaptureCanvasRef.current = null;
       commandExecutorRef.current?.reset();
       cameraService.stopCamera();
       voiceInputService.dispose();
       speechService.dispose();
+      void depthModelService.dispose();
       void objectDetectionService.dispose();
     };
-  }, [clearScheduledFrame]);
+  }, [clearScheduledFrame, clearScheduledDepthFrame]);
 
   useEffect(() => {
     speechService.setLanguage(language);
@@ -126,22 +166,31 @@ export function App(): React.ReactElement {
   useEffect(() => {
     if (snapshot.state !== 'CAMERA_ACTIVE') {
       clearScheduledFrame();
+      clearScheduledDepthFrame();
       objectDetectionService.pause();
+      depthModelService.pause();
       speechService.cancelAll(true);
       setIsLoopEnabled(false);
+      setIsDepthLoopEnabled(false);
       setDetections([]);
+      setDepthMap(null);
+      setDepthSourceDataUrl(null);
+      setDepthConfidence(null);
       setFrameSize({ width: 0, height: 0 });
     }
-  }, [snapshot.state, clearScheduledFrame]);
+  }, [snapshot.state, clearScheduledFrame, clearScheduledDepthFrame]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         clearScheduledFrame();
+        clearScheduledDepthFrame();
         objectDetectionService.pause();
+        depthModelService.pause();
         voiceInputService.abort();
         speechService.cancelAll(true);
         setIsLoopEnabled(false);
+        setIsDepthLoopEnabled(false);
         if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
           cameraService.stopCamera();
         }
@@ -159,7 +208,7 @@ export function App(): React.ReactElement {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [clearScheduledFrame]);
+  }, [clearScheduledFrame, clearScheduledDepthFrame]);
 
   useEffect(() => {
     const shouldRun =
@@ -253,6 +302,81 @@ export function App(): React.ReactElement {
       clearScheduledFrame();
     };
   }, [snapshot.state, isLoopEnabled, detectionState, language, clearScheduledFrame]);
+
+  useEffect(() => {
+    const shouldRunDepth =
+      snapshot.state === 'CAMERA_ACTIVE' &&
+      isDepthLoopEnabled &&
+      (depthState === 'READY' || depthState === 'RUNNING');
+
+    if (!shouldRunDepth) {
+      clearScheduledDepthFrame();
+      return;
+    }
+
+    let cancelled = false;
+
+    const scheduleNextDepth = () => {
+      if (cancelled) return;
+      depthTimerRef.current = window.setTimeout(() => {
+        void runSingleDepthFrame();
+      }, DEPTH_INTERVAL_MS);
+    };
+
+    const runSingleDepthFrame = async () => {
+      if (cancelled || cameraService.getSnapshot().state !== 'CAMERA_ACTIVE') {
+        return;
+      }
+      const videoEl = videoElRef.current;
+      if (
+        !videoEl ||
+        videoEl.readyState < 2 ||
+        videoEl.videoWidth <= 0 ||
+        videoEl.videoHeight <= 0
+      ) {
+        scheduleNextDepth();
+        return;
+      }
+
+      let captureCanvas = depthCaptureCanvasRef.current;
+      if (!captureCanvas) {
+        captureCanvas = document.createElement('canvas');
+        depthCaptureCanvasRef.current = captureCanvas;
+      }
+      if (captureCanvas.width !== videoEl.videoWidth) captureCanvas.width = videoEl.videoWidth;
+      if (captureCanvas.height !== videoEl.videoHeight) captureCanvas.height = videoEl.videoHeight;
+
+      const ctx = captureCanvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) {
+        scheduleNextDepth();
+        return;
+      }
+
+      ctx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
+
+      try {
+        const result = await depthModelService.inferFrame(captureCanvas);
+        if (!cancelled && result) {
+          setDepthMap(result);
+          setDepthSourceDataUrl(captureCanvas.toDataURL('image/jpeg', 0.6));
+          setDepthConfidence(estimateDepthConfidence(result, { nowMs: result.timestampMs }));
+          setDepthMetrics(depthModelService.getMetrics());
+        }
+      } catch {
+        setIsDepthLoopEnabled(false);
+        return;
+      }
+
+      scheduleNextDepth();
+    };
+
+    scheduleNextDepth();
+
+    return () => {
+      cancelled = true;
+      clearScheduledDepthFrame();
+    };
+  }, [snapshot.state, isDepthLoopEnabled, depthState, clearScheduledDepthFrame]);
 
   const handleStartAssistance = useCallback(() => {
     void cameraService.startCamera('environment');
@@ -349,6 +473,50 @@ export function App(): React.ReactElement {
   const handleClearDetections = useCallback(() => {
     setDetections([]);
   }, []);
+
+  const handleStartDepth = useCallback(() => {
+    if (cameraService.getSnapshot().state !== 'CAMERA_ACTIVE') {
+      return;
+    }
+    setDepthError(null);
+    void (async () => {
+      try {
+        if (depthModelService.getState() === 'PAUSED') {
+          depthModelService.resume();
+        } else {
+          await depthModelService.initialize();
+        }
+        if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
+          setIsDepthLoopEnabled(true);
+        }
+      } catch {
+        setIsDepthLoopEnabled(false);
+      }
+    })();
+  }, []);
+
+  const handlePauseDepth = useCallback(() => {
+    clearScheduledDepthFrame();
+    setIsDepthLoopEnabled(false);
+    depthModelService.pause();
+  }, [clearScheduledDepthFrame]);
+
+  const handleResumeDepth = useCallback(() => {
+    if (cameraService.getSnapshot().state !== 'CAMERA_ACTIVE') {
+      return;
+    }
+    depthModelService.resume();
+    setIsDepthLoopEnabled(true);
+  }, []);
+
+  const handleStopDepth = useCallback(() => {
+    clearScheduledDepthFrame();
+    setIsDepthLoopEnabled(false);
+    depthModelService.pause();
+    setDepthMap(null);
+    setDepthSourceDataUrl(null);
+    setDepthConfidence(null);
+  }, [clearScheduledDepthFrame]);
 
   const hasMediaDevices =
     typeof navigator !== 'undefined' &&
@@ -450,6 +618,13 @@ export function App(): React.ReactElement {
             isLoopEnabled={isLoopEnabled}
             detectionMetrics={detectionMetrics}
             detectionError={detectionError}
+            depthState={depthState}
+            isDepthLoopEnabled={isDepthLoopEnabled}
+            depthMap={depthMap}
+            depthSourceDataUrl={depthSourceDataUrl}
+            depthConfidence={depthConfidence}
+            depthMetrics={depthMetrics}
+            depthError={depthError}
             onVideoElement={handleVideoElement}
             onStartCamera={handleStartAssistance}
             onStopCamera={handleStopAssistance}
@@ -458,6 +633,10 @@ export function App(): React.ReactElement {
             onPauseDetection={handlePauseDetection}
             onResumeDetection={handleResumeDetection}
             onClearDetections={handleClearDetections}
+            onStartDepth={handleStartDepth}
+            onPauseDepth={handlePauseDepth}
+            onResumeDepth={handleResumeDepth}
+            onStopDepth={handleStopDepth}
           />
         )}
 

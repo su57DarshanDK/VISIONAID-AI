@@ -6,9 +6,16 @@ import type {
   DetectionEngineState,
   DetectionMetrics,
 } from '../services/detection/detectionTypes';
+import type {
+  DepthConfidenceReport,
+  DepthEngineState,
+  DepthMap,
+  DepthMetrics,
+} from '../services/depth/depthTypes';
 import type { TranslationBundle } from '../i18n/translations';
 import { CameraPreview } from './CameraPreview';
 import { DetectionControls } from './DetectionControls';
+import { DepthDebugPanel } from './DepthDebugPanel';
 
 interface CameraScreenProps {
   readonly snapshot: CameraSnapshot;
@@ -21,6 +28,13 @@ interface CameraScreenProps {
   readonly isLoopEnabled: boolean;
   readonly detectionMetrics: DetectionMetrics;
   readonly detectionError: string | null;
+  readonly depthState: DepthEngineState;
+  readonly isDepthLoopEnabled: boolean;
+  readonly depthMap: DepthMap | null;
+  readonly depthSourceDataUrl: string | null;
+  readonly depthConfidence: DepthConfidenceReport | null;
+  readonly depthMetrics: DepthMetrics;
+  readonly depthError: string | null;
   readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartCamera: () => void;
   readonly onStopCamera: () => void;
@@ -29,6 +43,10 @@ interface CameraScreenProps {
   readonly onPauseDetection: () => void;
   readonly onResumeDetection: () => void;
   readonly onClearDetections: () => void;
+  readonly onStartDepth: () => void;
+  readonly onPauseDepth: () => void;
+  readonly onResumeDepth: () => void;
+  readonly onStopDepth: () => void;
 }
 
 export function CameraScreen({
@@ -42,6 +60,13 @@ export function CameraScreen({
   isLoopEnabled,
   detectionMetrics,
   detectionError,
+  depthState,
+  isDepthLoopEnabled,
+  depthMap,
+  depthSourceDataUrl,
+  depthConfidence,
+  depthMetrics,
+  depthError,
   onVideoElement,
   onStartCamera,
   onStopCamera,
@@ -50,6 +75,10 @@ export function CameraScreen({
   onPauseDetection,
   onResumeDetection,
   onClearDetections,
+  onStartDepth,
+  onPauseDepth,
+  onResumeDepth,
+  onStopDepth,
 }: CameraScreenProps): React.ReactElement {
   const isActive = snapshot.state === 'CAMERA_ACTIVE';
   const isRequesting = snapshot.state === 'REQUESTING_PERMISSION';
@@ -129,6 +158,22 @@ export function CameraScreen({
         onPauseDetection={onPauseDetection}
         onResumeDetection={onResumeDetection}
         onClearDetections={onClearDetections}
+      />
+
+      <DepthDebugPanel
+        cameraActive={isActive}
+        depthState={depthState}
+        isLoopEnabled={isDepthLoopEnabled}
+        depthMap={depthMap}
+        sourceFrameDataUrl={depthSourceDataUrl}
+        confidenceReport={depthConfidence}
+        metrics={depthMetrics}
+        errorMessage={depthError}
+        highContrast={highContrast}
+        onStartDepth={onStartDepth}
+        onPauseDepth={onPauseDepth}
+        onResumeDepth={onResumeDepth}
+        onStopDepth={onStopDepth}
       />
     </section>
   );
