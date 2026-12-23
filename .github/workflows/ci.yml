@@ -34,3 +34,6 @@ jobs:
 
       - name: Run unit & smoke tests
         run: npm test
+
+      - name: Build mobile web app
+        run: npm run build:web

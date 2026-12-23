@@ -8,6 +8,8 @@
     "packages/*"
   ],
   "scripts": {
+    "dev:web": "npm run dev --workspace=@visionaid/web",
+    "build:web": "npm run build --workspace=@visionaid/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md}\"",

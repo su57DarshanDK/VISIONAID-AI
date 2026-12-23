@@ -1,0 +1,266 @@
+import type { SupportedLanguageCode } from '@visionaid/shared-contracts';
+import type { CameraState } from '../services/camera/cameraTypes';
+
+export type NavTab = 'assistance' | 'camera' | 'settings' | 'status';
+
+export interface TranslationBundle {
+  readonly appTitle: string;
+  readonly phaseBadge: string;
+  readonly prototypeNotice: string;
+  readonly nav: Record<NavTab, string>;
+  readonly assistance: {
+    readonly heading: string;
+    readonly statusActive: string;
+    readonly statusIdle: string;
+    readonly startButton: string;
+    readonly stopButton: string;
+    readonly cameraStatusLabel: string;
+    readonly micStatusLabel: string;
+    readonly micNotRequested: string;
+    readonly languageLabel: string;
+    readonly guidanceTitle: string;
+    readonly guidanceBody: string;
+    readonly previewPlaceholder: string;
+  };
+  readonly camera: {
+    readonly heading: string;
+    readonly stateLabel: string;
+    readonly switchCamera: string;
+    readonly stopCamera: string;
+    readonly startCamera: string;
+    readonly rearLabel: string;
+    readonly frontLabel: string;
+    readonly states: Record<CameraState, string>;
+  };
+  readonly settings: {
+    readonly heading: string;
+    readonly languageSection: string;
+    readonly voiceWarningLabel: string;
+    readonly voiceWarningNote: string;
+    readonly speechVolumeLabel: string;
+    readonly accessibilitySection: string;
+    readonly highContrastLabel: string;
+    readonly largeTextLabel: string;
+  };
+  readonly status: {
+    readonly heading: string;
+    readonly cameraPermission: string;
+    readonly micPermission: string;
+    readonly browserCompat: string;
+    readonly connectionStatus: string;
+    readonly aiEngineLabel: string;
+    readonly aiEngineValue: string;
+    readonly online: string;
+    readonly offline: string;
+    readonly supported: string;
+    readonly unsupported: string;
+  };
+}
+
+export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
+  en: {
+    appTitle: 'VISIONAID AI',
+    phaseBadge: 'Phase 1 — Mobile Web & iPhone Camera',
+    prototypeNotice:
+      'VISIONAID AI is an experimental research prototype. It does not replace a white cane, guide dog, or professional mobility training.',
+    nav: {
+      assistance: 'Assist',
+      camera: 'Camera',
+      settings: 'Settings',
+      status: 'Status',
+    },
+    assistance: {
+      heading: 'Assistance Control',
+      statusActive: 'Assistance Active — Camera Live',
+      statusIdle: 'Assistance Standby — Camera Off',
+      startButton: 'Start Assistance',
+      stopButton: 'Stop Assistance',
+      cameraStatusLabel: 'Camera',
+      micStatusLabel: 'Microphone',
+      micNotRequested: 'Not Requested (Phase 1)',
+      languageLabel: 'Language',
+      guidanceTitle: 'Accessibility Guidance',
+      guidanceBody:
+        'Press Start Assistance to grant rear camera permission. Video stays on your device and is never recorded or uploaded.',
+      previewPlaceholder: 'Camera preview is off. Press Start Assistance to begin.',
+    },
+    camera: {
+      heading: 'iPhone Rear Camera',
+      stateLabel: 'Camera State',
+      switchCamera: 'Switch Camera',
+      stopCamera: 'Stop Camera',
+      startCamera: 'Start Camera',
+      rearLabel: 'Rear (Environment)',
+      frontLabel: 'Front (User)',
+      states: {
+        NOT_STARTED: 'Not Started',
+        REQUESTING_PERMISSION: 'Requesting Permission...',
+        CAMERA_ACTIVE: 'Camera Active',
+        PERMISSION_DENIED: 'Permission Denied',
+        CAMERA_UNAVAILABLE: 'Camera Unavailable',
+        CAMERA_ERROR: 'Camera Error',
+        STOPPED: 'Stopped',
+      },
+    },
+    settings: {
+      heading: 'Settings & Accessibility',
+      languageSection: 'Interface Language',
+      voiceWarningLabel: 'Voice Warnings Preference',
+      voiceWarningNote:
+        'Saved as preference only. Offline speech synthesis is not active in Phase 1.',
+      speechVolumeLabel: 'Speech Volume Preference',
+      accessibilitySection: 'Display Accessibility',
+      highContrastLabel: 'Enhanced High-Contrast Borders',
+      largeTextLabel: 'Larger Interface Text',
+    },
+    status: {
+      heading: 'System Status',
+      cameraPermission: 'Camera Permission / State',
+      micPermission: 'Microphone Permission',
+      browserCompat: 'Browser MediaDevices API',
+      connectionStatus: 'Network Connection',
+      aiEngineLabel: 'AI Detection & Depth Engine',
+      aiEngineValue: 'NOT IMPLEMENTED (Phase 2+)',
+      online: 'Online (Local Wi-Fi)',
+      offline: 'Offline',
+      supported: 'Supported',
+      unsupported: 'Unavailable / Requires HTTPS',
+    },
+  },
+  kn: {
+    appTitle: 'VISIONAID AI',
+    phaseBadge: 'ಹಂತ 1 — ಮೊಬೈಲ್ ವೆಬ್ ಮತ್ತು ಐಫೋನ್ ಕ್ಯಾಮೆರಾ',
+    prototypeNotice:
+      'VISIONAID AI ಒಂದು ಪ್ರಾಯೋಗಿಕ ಸಂಶೋಧನಾ ಮಾದರಿಯಾಗಿದೆ. ಇದು ಬಿಳಿ ಕೋಲು, ಮಾರ್ಗದರ್ಶಿ ನಾಯಿ ಅಥವಾ ವೃತ್ತಿಪರ ಚಲನಶೀಲ ತರಬೇತಿಗೆ ಬದಲಿಯಾಗಿಲ್ಲ.',
+    nav: {
+      assistance: 'ಸಹಾಯ',
+      camera: 'ಕ್ಯಾಮೆರಾ',
+      settings: 'ಸೆಟ್ಟಿಂಗ್ಸ್',
+      status: 'ಸ್ಥಿತಿ',
+    },
+    assistance: {
+      heading: 'ಸಹಾಯ ನಿಯಂತ್ರಣ',
+      statusActive: 'ಸಹಾಯ ಸಕ್ರಿಯವಾಗಿದೆ — ಕ್ಯಾಮೆರಾ ಚಾಲನೆಯಲ್ಲಿದೆ',
+      statusIdle: 'ಸಹಾಯ ನಿಲ್ಲಿಸಲಾಗಿದೆ — ಕ್ಯಾಮೆರಾ ಆಫ್',
+      startButton: 'ಸಹಾಯ ಪ್ರಾರಂಭಿಸಿ',
+      stopButton: 'ಸಹಾಯ ನಿಲ್ಲಿಸಿ',
+      cameraStatusLabel: 'ಕ್ಯಾಮೆರಾ',
+      micStatusLabel: 'ಮೈಕ್ರೋಫೋನ್',
+      micNotRequested: 'ಕೋರಲಾಗಿಲ್ಲ (ಹಂತ 1)',
+      languageLabel: 'ಭಾಷೆ',
+      guidanceTitle: 'ಪ್ರವೇಶ ಮಾರ್ಗದರ್ಶನ',
+      guidanceBody:
+        'ಹಿಂಬದಿಯ ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ನೀಡಲು ಸಹಾಯ ಪ್ರಾರಂಭಿಸಿ ಒತ್ತಿರಿ. ವೀಡಿಯೊ ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿಯೇ ಉಳಿಯುತ್ತದೆ ಮತ್ತು ಅಪ್‌ಲೋಡ್ ಆಗುವುದಿಲ್ಲ.',
+      previewPlaceholder: 'ಕ್ಯಾಮೆರಾ ಪೂರ್ವವೀಕ್ಷಣೆ ಆಫ್ ಆಗಿದೆ. ಪ್ರಾರಂಭಿಸಲು ಬಟನ್ ಒತ್ತಿರಿ.',
+    },
+    camera: {
+      heading: 'ಐಫೋನ್ ಹಿಂಬದಿಯ ಕ್ಯಾಮೆರಾ',
+      stateLabel: 'ಕ್ಯಾಮೆರಾ ಸ್ಥಿತಿ',
+      switchCamera: 'ಕ್ಯಾಮೆರಾ ಬದಲಿಸಿ',
+      stopCamera: 'ಕ್ಯಾಮೆರಾ ನಿಲ್ಲಿಸಿ',
+      startCamera: 'ಕ್ಯಾಮೆರಾ ಪ್ರಾರಂಭಿಸಿ',
+      rearLabel: 'ಹಿಂಬದಿ (ಪರಿಸರ)',
+      frontLabel: 'ಮುಂಬದಿ',
+      states: {
+        NOT_STARTED: 'ಪ್ರಾರಂಭವಾಗಿಲ್ಲ',
+        REQUESTING_PERMISSION: 'ಅನುಮತಿ ಕೋರುತ್ತಿದೆ...',
+        CAMERA_ACTIVE: 'ಕ್ಯಾಮೆರಾ ಸಕ್ರಿಯವಾಗಿದೆ',
+        PERMISSION_DENIED: 'ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ',
+        CAMERA_UNAVAILABLE: 'ಕ್ಯಾಮೆರಾ ಲಭ್ಯವಿಲ್ಲ',
+        CAMERA_ERROR: 'ಕ್ಯಾಮೆರಾ ದೋಷ',
+        STOPPED: 'ನಿಲ್ಲಿಸಲಾಗಿದೆ',
+      },
+    },
+    settings: {
+      heading: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಮತ್ತು ಪ್ರವೇಶಸಾಧ್ಯತೆ',
+      languageSection: 'ಇಂಟರ್ಫೇಸ್ ಭಾಷೆ',
+      voiceWarningLabel: 'ಧ್ವನಿ ಎಚ್ಚರಿಕೆ ಆದ್ಯತೆ',
+      voiceWarningNote: 'ಆದ್ಯತೆಯಾಗಿ ಮಾತ್ರ ಉಳಿಸಲಾಗಿದೆ. ಹಂತ 1 ರಲ್ಲಿ ಧ್ವನಿ ಸಂಶ್ಲೇಷಣೆ ಸಕ್ರಿಯವಾಗಿಲ್ಲ.',
+      speechVolumeLabel: 'ಧ್ವನಿ ಪರಿಮಾಣ ಆದ್ಯತೆ',
+      accessibilitySection: 'ಪ್ರದರ್ಶನ ಪ್ರವೇಶಸಾಧ್ಯತೆ',
+      highContrastLabel: 'ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್ ಬಾರ್ಡರ್‌ಗಳು',
+      largeTextLabel: 'ದೊಡ್ಡ ಇಂಟರ್ಫೇಸ್ ಪಠ್ಯ',
+    },
+    status: {
+      heading: 'ಸಿಸ್ಟಮ್ ಸ್ಥಿತಿ',
+      cameraPermission: 'ಕ್ಯಾಮೆರಾ ಅನುಮತಿ / ಸ್ಥಿತಿ',
+      micPermission: 'ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ',
+      browserCompat: 'ಬ್ರೌಸರ್ MediaDevices API',
+      connectionStatus: 'ನೆಟ್‌ವರ್ಕ್ ಸಂಪರ್ಕ',
+      aiEngineLabel: 'AI ಪತ್ತೆ ಮತ್ತು ಆಳ ಎಂಜಿನ್',
+      aiEngineValue: 'ಕಾರ್ಯಗತಗೊಳಿಸಲಾಗಿಲ್ಲ (ಹಂತ 2+)',
+      online: 'ಆನ್‌ಲೈನ್ (ಸ್ಥಳೀಯ Wi-Fi)',
+      offline: 'ಆಫ್‌ಲೈನ್',
+      supported: 'ಬೆಂಬಲಿತವಾಗಿದೆ',
+      unsupported: 'ಲಭ್ಯವಿಲ್ಲ / HTTPS ಅಗತ್ಯವಿದೆ',
+    },
+  },
+  hi: {
+    appTitle: 'VISIONAID AI',
+    phaseBadge: 'चरण 1 — मोबाइल वेब और आईफोन कैमरा',
+    prototypeNotice:
+      'VISIONAID AI एक प्रयोगात्मक शोध प्रोटोटाइप है। यह सफेद छड़ी, गाइड डॉग या पेशेवर गतिशीलता प्रशिक्षण का स्थान नहीं लेता है।',
+    nav: {
+      assistance: 'सहायता',
+      camera: 'कैमरा',
+      settings: 'सेटिंग्स',
+      status: 'स्थिति',
+    },
+    assistance: {
+      heading: 'सहायता नियंत्रण',
+      statusActive: 'सहायता सक्रिय — कैमरा चालू है',
+      statusIdle: 'सहायता प्रतीक्षा में — कैमरा बंद',
+      startButton: 'सहायता शुरू करें',
+      stopButton: 'सहायता रोकें',
+      cameraStatusLabel: 'कैमरा',
+      micStatusLabel: 'माइक्रोफ़ोन',
+      micNotRequested: 'अनुरोध नहीं किया गया (चरण 1)',
+      languageLabel: 'भाषा',
+      guidanceTitle: 'सुगम्यता मार्गदर्शन',
+      guidanceBody:
+        'रियर कैमरा अनुमति देने के लिए सहायता शुरू करें दबाएँ। वीडियो आपके डिवाइस पर ही रहता है और अपलोड नहीं होता है।',
+      previewPlaceholder: 'कैमरा पूर्वावलोकन बंद है। शुरू करने के लिए बटन दबाएँ।',
+    },
+    camera: {
+      heading: 'आईफोन रियर कैमरा',
+      stateLabel: 'कैमरा स्थिति',
+      switchCamera: 'कैमरा बदलें',
+      stopCamera: 'कैमरा रोकें',
+      startCamera: 'कैमरा शुरू करें',
+      rearLabel: 'पीछे का कैमरा',
+      frontLabel: 'सामने का कैमरा',
+      states: {
+        NOT_STARTED: 'शुरू नहीं हुआ',
+        REQUESTING_PERMISSION: 'अनुमति का अनुरोध...',
+        CAMERA_ACTIVE: 'कैमरा सक्रिय',
+        PERMISSION_DENIED: 'अनुमति अस्वीकृत',
+        CAMERA_UNAVAILABLE: 'कैमरा उपलब्ध नहीं',
+        CAMERA_ERROR: 'कैमरा त्रुटि',
+        STOPPED: 'रोका गया',
+      },
+    },
+    settings: {
+      heading: 'सेटिंग्स और सुगम्यता',
+      languageSection: 'इंटरफ़ेस भाषा',
+      voiceWarningLabel: 'वॉयस चेतावनी प्राथमिकता',
+      voiceWarningNote: 'केवल प्राथमिकता के रूप में सहेजा गया। चरण 1 में वॉयस संश्लेषण सक्रिय नहीं है।',
+      speechVolumeLabel: 'स्पीच वॉल्यूम प्राथमिकता',
+      accessibilitySection: 'डिस्प्ले सुगम्यता',
+      highContrastLabel: 'उच्च-कंट्रास्ट बॉर्डर',
+      largeTextLabel: 'बड़ा इंटरफ़ेस टेक्स्ट',
+    },
+    status: {
+      heading: 'सिस्टम स्थिति',
+      cameraPermission: 'कैमरा अनुमति / स्थिति',
+      micPermission: 'माइक्रोफ़ोन अनुमति',
+      browserCompat: 'ब्राउज़र MediaDevices API',
+      connectionStatus: 'नेटवर्क कनेक्शन',
+      aiEngineLabel: 'AI डिटेक्शन और डेप्थ इंजन',
+      aiEngineValue: 'लागू नहीं (चरण 2+)',
+      online: 'ऑनलाइन (लोकल Wi-Fi)',
+      offline: 'ऑफ़लाइन',
+      supported: 'समर्थित',
+      unsupported: 'अनुपलब्ध / HTTPS आवश्यक',
+    },
+  },
+};

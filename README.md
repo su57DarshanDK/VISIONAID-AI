@@ -4,7 +4,7 @@
 
 VISIONAID AI is a research-level, offline-first smartphone assistive vision system designed for blind and visually impaired users on **iOS** (initial target device: iPhone 14) and **Android**, with multilingual support for **English**, **Kannada**, and **Hindi**.
 
-**Current Status:** **Phase 0 — Project Foundation and Engineering Setup** (no camera, object detection, distance estimation, or AI inference implemented yet).
+**Current Status:** **Phase 1 — Phone-First Mobile Web Foundation and iPhone Camera** (`apps/web` added alongside the Phase 0 React Native foundation `apps/mobile`; no object detection, distance estimation, or AI inference implemented yet).
 
 ---
 
@@ -22,7 +22,8 @@ VISIONAID AI is a research-level, offline-first smartphone assistive vision syst
 ```text
 VISIONAID-AI/
 ├── apps/
-│   └── mobile/                 # React Native CLI + TypeScript mobile application
+│   ├── mobile/                 # React Native CLI + TypeScript mobile application
+│   └── web/                    # Phone-first React + Vite + Tailwind web app (Phase 1)
 ├── packages/
 │   └── shared-contracts/       # Shared TypeScript domain contracts & schemas
 ├── ai-engine/                  # Future Python/ONNX vision & spatial pipelines (Phase 1+)

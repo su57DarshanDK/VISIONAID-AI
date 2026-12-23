@@ -2,6 +2,17 @@
 
 All notable changes to VISIONAID AI will be documented in this file.
 
+## [0.2.0-phase1] - 2026-12-23
+
+### Added
+
+- Created `apps/web` (`@visionaid/web`) using React 18, TypeScript (strict mode), Vite 6, Tailwind CSS 3, and Lucide React.
+- Implemented `BrowserCameraService` (`navigator.mediaDevices.getUserMedia`) with rear-camera preference, explicit 7-state lifecycle, permission/error handling, interruption recovery, and safe track cleanup.
+- Implemented mobile-first accessible UI (`Assistance`, `Camera`, `Settings`, `System Status`) with `en`, `kn`, and `hi` translations and mandatory prototype safety notice.
+- Added `scripts/setup-https-dev.ps1` (`mkcert`) and Vite `0.0.0.0:5173` HTTPS configuration for iPhone Safari testing.
+- Added Vitest + React Testing Library automated tests for `BrowserCameraService` and `App`.
+- Added Phase 1 documentation (`apps/web/README.md`, `docs/WEB_DEVELOPMENT_SETUP.md`, `docs/IPHONE_CAMERA_TESTING.md`, `docs/phases/PHASE_01.md`).
+
 ## [0.1.0-phase0] - 2026-12-23
 
 ### Added

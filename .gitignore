@@ -17,10 +17,13 @@ coverage/
 .env.*.local
 *.pem
 *.key
+*.crt
 *.p12
 *.mobileprovision
 *.jks
 *.keystore
+apps/web/certs/
+apps/web/dist/
 
 # React Native / iOS
 apps/mobile/ios/Pods/
