@@ -11,6 +11,8 @@ export default tseslint.config(
       'apps/web/public/ort/**',
       'apps/mobile/ios/**',
       'apps/mobile/android/**',
+      '.venv/**',
+      'data/**',
     ],
   },
   js.configs.recommended,

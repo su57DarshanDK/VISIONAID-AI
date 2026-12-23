@@ -2,6 +2,15 @@
 
 All notable changes to VISIONAID AI will be documented in this file.
 
+## [0.5.2-phase5] - 2026-12-23
+
+### Added (Dataset Preparation Pipeline — No Real Data Committed)
+
+- Created Git-ignored local dataset workspace `data/road-hazards/` with tracked `data/road-hazards/README.md` and `data/road-hazards/manifests/source_registry.json`.
+- Updated `.gitignore` to exclude raw/processed road-hazard images, annotations, splits, generated reports, and YOLOX training exports.
+- Built Python 3.12 dataset pipeline under `ai-engine/road_hazard_dataset/` (`registry.py`, `ingestion.py`, `privacy.py`, `annotations.py`, `splitting.py`, `reporting.py`, `yolox_export.py`, `cli.py`) with deterministic `pytest` suite (`10` tests).
+- Added Phase 5.2 documentation: `dataset-preparation.md`, `annotation-workflow.md`, `dataset-quality-control.md`, `privacy-and-consent.md`, and updated `implementation-roadmap.md` and `README.md`.
+
 ## [0.5.1-phase5] - 2026-12-23
 
 ### Added (Research & Architecture Only)

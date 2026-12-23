@@ -51,7 +51,7 @@ venv/
 .pytest_cache/
 .mypy_cache/
 
-# Model Weights & Datasets (never commit large binary weights)
+# Model Weights & Datasets (never commit large binary weights or street imagery)
 *.onnx
 *.pt
 *.pth
@@ -61,6 +61,17 @@ venv/
 *.mlmodelc
 *.mlpackage/
 datasets/
+data/road-hazards/raw/
+data/road-hazards/staging/
+data/road-hazards/processed/
+data/road-hazards/annotations/
+data/road-hazards/splits/
+data/road-hazards/reports/
+data/road-hazards/exports/
+data/road-hazards/manifests/*.generated.json
+data/road-hazards/manifests/ingestion_manifest.json
+data/road-hazards/manifests/privacy_review_manifest.json
+data/road-hazards/manifests/hard_negatives_manifest.json
 
 # OS & Editor
 .DS_Store

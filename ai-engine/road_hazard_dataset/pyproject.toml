@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "visionaid-road-hazard-dataset"
+version = "0.1.0"
+description = "Reproducible Indian road hazard dataset preparation, privacy review, annotation validation, scene splitting, and YOLOX export pipeline for VISIONAID AI."
+requires-python = ">=3.11"
+dependencies = [
+  "pillow>=10.4.0",
+  "pyyaml>=6.0.2",
+  "opencv-python-headless>=4.10.0.84",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -4,7 +4,7 @@
 
 VISIONAID AI is a research-level, offline-first smartphone assistive vision system designed for blind and visually impaired users on **iOS** (initial target device: iPhone 14) and **Android**, with multilingual support for **English**, **Kannada**, and **Hindi**.
 
-**Current Status:** **Phase 5.1 — Indian Road Hazard Dataset Research & Detection Architecture** (documentation and architecture only; no road-hazard runtime model implemented yet). Earlier phases committed on `main`: Phase 0 foundation, Phase 1 mobile web & iPhone camera, Phase 2 YOLOX-Nano COCO-80 detection, Phase 3 speech & voice commands, Phase 4.1–4.4 relative depth estimation, spatial association, and unvalidated metric calibration framework.
+**Current Status:** **Phase 5.2 — Indian Road Hazard Dataset Preparation & Annotation Pipeline** (`ai-engine/road_hazard_dataset/` tooling, `data/road-hazards/manifests/source_registry.json`, privacy/QC/splitting/YOLOX-export pipeline and tests implemented; zero real datasets or hazard models committed or trained yet). Earlier phases committed on `main`: Phase 0 foundation, Phase 1 mobile web & iPhone camera, Phase 2 YOLOX-Nano COCO-80 detection, Phase 3 speech & voice commands, Phase 4.1–4.4 depth/spatial/unvalidated calibration, and Phase 5.1 hazard research & architecture.
 
 ---
 
