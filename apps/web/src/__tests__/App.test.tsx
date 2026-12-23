@@ -85,8 +85,11 @@ describe('VISIONAID AI Web App (Phase 1)', () => {
   });
 
   it('starts and stops assistance with track cleanup', async () => {
-    const { stream, stop } = createMockStream();
-    const getUserMedia = vi.fn().mockResolvedValue(stream);
+    const videoMock = createMockStream();
+    const audioMock = createMockStream();
+    const getUserMedia = vi.fn().mockImplementation(async (constraints: MediaStreamConstraints) => {
+      return constraints.audio ? audioMock.stream : videoMock.stream;
+    });
     Object.defineProperty(globalThis, 'navigator', {
       configurable: true,
       value: { onLine: true, mediaDevices: { getUserMedia } },
@@ -98,9 +101,10 @@ describe('VISIONAID AI Web App (Phase 1)', () => {
     await waitFor(() => {
       expect(screen.getByText('Assistance Active — Camera Live')).toBeTruthy();
     });
+    expect(audioMock.stop).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop Assistance' }));
-    expect(stop).toHaveBeenCalledTimes(1);
+    expect(videoMock.stop).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Assistance Standby — Camera Off')).toBeTruthy();
   });
 

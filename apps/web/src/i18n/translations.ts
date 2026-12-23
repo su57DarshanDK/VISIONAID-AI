@@ -1,9 +1,12 @@
 import type { SupportedLanguageCode } from '@visionaid/shared-contracts';
 import type { CameraState } from '../services/camera/cameraTypes';
 import type { DetectionEngineState } from '../services/detection/detectionTypes';
-import type { VoiceRecognitionState } from '../services/speech/voiceCommandTypes';
+import type {
+  MicrophonePermissionState,
+  VoiceRecognitionState,
+} from '../services/speech/voiceCommandTypes';
 
-export type NavTab = 'assistance' | 'camera' | 'settings' | 'status';
+export type NavTab = 'assistance' | 'navigation' | 'camera' | 'settings' | 'status';
 
 export interface TranslationBundle {
   readonly appTitle: string;
@@ -19,10 +22,22 @@ export interface TranslationBundle {
     readonly cameraStatusLabel: string;
     readonly micStatusLabel: string;
     readonly micNotRequested: string;
+    readonly micStates: Record<MicrophonePermissionState, string>;
+    readonly spokenResponseLabel: string;
     readonly languageLabel: string;
     readonly guidanceTitle: string;
     readonly guidanceBody: string;
     readonly previewPlaceholder: string;
+  };
+  readonly navigation: {
+    readonly heading: string;
+    readonly subtitle: string;
+    readonly plannedBadge: string;
+    readonly gpsLabel: string;
+    readonly gpsValue: string;
+    readonly destinationLabel: string;
+    readonly destinationValue: string;
+    readonly safetyNote: string;
   };
   readonly camera: {
     readonly heading: string;
@@ -95,6 +110,7 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       'VISIONAID AI is an experimental research prototype. It does not replace a white cane, guide dog, or professional mobility training.',
     nav: {
       assistance: 'Assist',
+      navigation: 'Navigate',
       camera: 'Camera',
       settings: 'Settings',
       status: 'Status',
@@ -107,12 +123,32 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       stopButton: 'Stop Assistance',
       cameraStatusLabel: 'Camera',
       micStatusLabel: 'Microphone',
-      micNotRequested: 'Not Requested (Phase 1)',
+      micNotRequested: 'Not Requested',
+      micStates: {
+        NOT_REQUESTED: 'Mic Off',
+        REQUESTING: 'Requesting Mic...',
+        GRANTED: 'Mic Ready',
+        DENIED: 'Mic Denied',
+        UNAVAILABLE: 'Mic Unavailable',
+        ERROR: 'Mic Error',
+      },
+      spokenResponseLabel: 'Assistant',
       languageLabel: 'Language',
       guidanceTitle: 'Accessibility Guidance',
       guidanceBody:
-        'Press Start Assistance to grant rear camera permission. Video stays on your device and is never recorded or uploaded.',
+        'Press Start Assistance to grant rear camera and microphone permissions. Video stays on your device.',
       previewPlaceholder: 'Camera preview is off. Press Start Assistance to begin.',
+    },
+    navigation: {
+      heading: 'Route & GPS Navigation',
+      subtitle: 'Separate from live camera assistance so path awareness stays uncluttered.',
+      plannedBadge: 'PLANNED — NOT IMPLEMENTED',
+      gpsLabel: 'GPS & Location',
+      gpsValue: 'Not yet implemented (planned for later phase)',
+      destinationLabel: 'Turn-by-Turn & Destination Routing',
+      destinationValue: 'Not yet implemented — no live GPS guidance available',
+      safetyNote:
+        'Do not rely on this prototype for outdoor route navigation. Always use a white cane, guide dog, or trained human assistance.',
     },
     camera: {
       heading: 'iPhone Rear Camera',
@@ -206,6 +242,7 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       'VISIONAID AI ಒಂದು ಪ್ರಾಯೋಗಿಕ ಸಂಶೋಧನಾ ಮಾದರಿಯಾಗಿದೆ. ಇದು ಬಿಳಿ ಕೋಲು, ಮಾರ್ಗದರ್ಶಿ ನಾಯಿ ಅಥವಾ ವೃತ್ತಿಪರ ಚಲನಶೀಲ ತರಬೇತಿಗೆ ಬದಲಿಯಾಗಿಲ್ಲ.',
     nav: {
       assistance: 'ಸಹಾಯ',
+      navigation: 'ಮಾರ್ಗ',
       camera: 'ಕ್ಯಾಮೆರಾ',
       settings: 'ಸೆಟ್ಟಿಂಗ್ಸ್',
       status: 'ಸ್ಥಿತಿ',
@@ -218,12 +255,32 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       stopButton: 'ಸಹಾಯ ನಿಲ್ಲಿಸಿ',
       cameraStatusLabel: 'ಕ್ಯಾಮೆರಾ',
       micStatusLabel: 'ಮೈಕ್ರೋಫೋನ್',
-      micNotRequested: 'ಕೋರಲಾಗಿಲ್ಲ (ಹಂತ 1)',
+      micNotRequested: 'ಕೋರಲಾಗಿಲ್ಲ',
+      micStates: {
+        NOT_REQUESTED: 'ಮೈಕ್ ಆಫ್',
+        REQUESTING: 'ಮೈಕ್ ಅನುಮತಿ...',
+        GRANTED: 'ಮೈಕ್ ಸಿದ್ಧ',
+        DENIED: 'ಮೈಕ್ ನಿರಾಕರಿಸಲಾಗಿದೆ',
+        UNAVAILABLE: 'ಮೈಕ್ ಲಭ್ಯವಿಲ್ಲ',
+        ERROR: 'ಮೈಕ್ ದೋಷ',
+      },
+      spokenResponseLabel: 'ಸಹಾಯಕ',
       languageLabel: 'ಭಾಷೆ',
       guidanceTitle: 'ಪ್ರವೇಶ ಮಾರ್ಗದರ್ಶನ',
       guidanceBody:
-        'ಹಿಂಬದಿಯ ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ನೀಡಲು ಸಹಾಯ ಪ್ರಾರಂಭಿಸಿ ಒತ್ತಿರಿ. ವೀಡಿಯೊ ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿಯೇ ಉಳಿಯುತ್ತದೆ ಮತ್ತು ಅಪ್‌ಲೋಡ್ ಆಗುವುದಿಲ್ಲ.',
+        'ಹಿಂಬದಿಯ ಕ್ಯಾಮೆರಾ ಮತ್ತು ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ ನೀಡಲು ಸಹಾಯ ಪ್ರಾರಂಭಿಸಿ ಒತ್ತಿರಿ. ವೀಡಿಯೊ ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿಯೇ ಉಳಿಯುತ್ತದೆ.',
       previewPlaceholder: 'ಕ್ಯಾಮೆರಾ ಪೂರ್ವವೀಕ್ಷಣೆ ಆಫ್ ಆಗಿದೆ. ಪ್ರಾರಂಭಿಸಲು ಬಟನ್ ಒತ್ತಿರಿ.',
+    },
+    navigation: {
+      heading: 'ಮಾರ್ಗ ಮತ್ತು GPS ನ್ಯಾವಿಗೇಷನ್',
+      subtitle: 'ಲೈವ್ ಕ್ಯಾಮೆರಾ ಸಹಾಯದಿಂದ ಪ್ರತ್ಯೇಕವಾಗಿ ಇರಿಸಲಾಗಿದೆ.',
+      plannedBadge: 'ಯೋಜಿತ — ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ',
+      gpsLabel: 'GPS ಮತ್ತು ಸ್ಥಳ',
+      gpsValue: 'ಇನ್ನೂ ಕಾರ್ಯಗತಗೊಳಿಸಲಾಗಿಲ್ಲ (ಮುಂದಿನ ಹಂತ)',
+      destinationLabel: 'ಗಮ್ಯಸ್ಥಾನ ಮತ್ತು ಮಾರ್ಗ ಮಾರ್ಗದರ್ಶನ',
+      destinationValue: 'ಇನ್ನೂ ಕಾರ್ಯಗತಗೊಳಿಸಲಾಗಿಲ್ಲ',
+      safetyNote:
+        'ಹೊರಾಂಗಣ ಮಾರ್ಗ ನ್ಯಾವಿಗೇಷನ್‌ಗಾಗಿ ಈ ಮಾದರಿಯನ್ನು ಅವಲಂಬಿಸಬೇಡಿ. ಬಿಳಿ ಕೋಲು ಅಥವಾ ಮಾರ್ಗದರ್ಶಿ ಸಹಾಯವನ್ನು ಬಳಸಿ.',
     },
     camera: {
       heading: 'ಐಫೋನ್ ಹಿಂಬದಿಯ ಕ್ಯಾಮೆರಾ',
@@ -316,6 +373,7 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       'VISIONAID AI एक प्रयोगात्मक शोध प्रोटोटाइप है। यह सफेद छड़ी, गाइड डॉग या पेशेवर गतिशीलता प्रशिक्षण का स्थान नहीं लेता है।',
     nav: {
       assistance: 'सहायता',
+      navigation: 'नेविगेशन',
       camera: 'कैमरा',
       settings: 'सेटिंग्स',
       status: 'स्थिति',
@@ -328,12 +386,32 @@ export const TRANSLATIONS: Record<SupportedLanguageCode, TranslationBundle> = {
       stopButton: 'सहायता रोकें',
       cameraStatusLabel: 'कैमरा',
       micStatusLabel: 'माइक्रोफ़ोन',
-      micNotRequested: 'अनुरोध नहीं किया गया (चरण 1)',
+      micNotRequested: 'अनुरोध नहीं किया गया',
+      micStates: {
+        NOT_REQUESTED: 'माइक बंद',
+        REQUESTING: 'माइक अनुमति...',
+        GRANTED: 'माइक तैयार',
+        DENIED: 'माइक अस्वीकृत',
+        UNAVAILABLE: 'माइक उपलब्ध नहीं',
+        ERROR: 'माइक त्रुटि',
+      },
+      spokenResponseLabel: 'सहायक',
       languageLabel: 'भाषा',
       guidanceTitle: 'सुगम्यता मार्गदर्शन',
       guidanceBody:
-        'रियर कैमरा अनुमति देने के लिए सहायता शुरू करें दबाएँ। वीडियो आपके डिवाइस पर ही रहता है और अपलोड नहीं होता है।',
+        'रियर कैमरा और माइक्रोफ़ोन अनुमति देने के लिए सहायता शुरू करें दबाएँ। वीडियो आपके डिवाइस पर ही रहता है।',
       previewPlaceholder: 'कैमरा पूर्वावलोकन बंद है। शुरू करने के लिए बटन दबाएँ।',
+    },
+    navigation: {
+      heading: 'मार्ग और GPS नेविगेशन',
+      subtitle: 'लाइव कैमरा सहायता से अलग रखा गया है।',
+      plannedBadge: 'योजनाबद्ध — अभी उपलब्ध नहीं',
+      gpsLabel: 'GPS और स्थान',
+      gpsValue: 'अभी लागू नहीं है (अगले चरण के लिए योजनाबद्ध)',
+      destinationLabel: 'गंतव्य और मोड़-दर-मोड़ मार्गदर्शन',
+      destinationValue: 'अभी लागू नहीं है',
+      safetyNote:
+        'बाहरी मार्ग नेविगेशन के लिए इस प्रोटोटाइप पर निर्भर न रहें। हमेशा सफेद छड़ी या प्रशिक्षित सहायता का उपयोग करें।',
     },
     camera: {
       heading: 'आईफोन रियर कैमरा',

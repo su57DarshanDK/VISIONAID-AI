@@ -10,10 +10,13 @@ interface CameraPreviewProps {
   readonly t: TranslationBundle;
   readonly highContrast: boolean;
   readonly compact?: boolean;
+  readonly immersive?: boolean;
   readonly detections?: readonly Detection[];
   readonly frameWidth?: number;
   readonly frameHeight?: number;
   readonly onVideoElement?: (videoEl: HTMLVideoElement | null) => void;
+  readonly topOverlay?: React.ReactNode;
+  readonly bottomOverlay?: React.ReactNode;
 }
 
 export function CameraPreview({
@@ -21,10 +24,13 @@ export function CameraPreview({
   t,
   highContrast,
   compact = false,
+  immersive = false,
   detections = [],
   frameWidth = 0,
   frameHeight = 0,
   onVideoElement,
+  topOverlay,
+  bottomOverlay,
 }: CameraPreviewProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -90,7 +96,11 @@ export function CameraPreview({
   }, [snapshot.stream, snapshot.state]);
 
   const isLive = snapshot.state === 'CAMERA_ACTIVE' && snapshot.stream !== null;
-  const heightClass = compact ? 'h-72 sm:h-80' : 'h-96 sm:h-[28rem]';
+  const heightClass = immersive
+    ? 'h-[58dvh] min-h-[340px] sm:h-[62dvh]'
+    : compact
+      ? 'h-72 sm:h-80'
+      : 'h-96 sm:h-[28rem]';
   const borderClass = highContrast ? 'border-2 border-cyan-300' : 'border border-navyBorder';
 
   const effectiveSourceW = frameWidth > 0 ? frameWidth : (videoRef.current?.videoWidth ?? 0);
@@ -210,23 +220,31 @@ export function CameraPreview({
         </div>
       )}
 
-      <div className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-slate-950/85 px-3 py-1.5 text-xs font-semibold text-slate-100 ring-1 ring-white/15">
-        <span
-          className={`h-2.5 w-2.5 rounded-full ${
-            isLive
-              ? 'bg-emerald-400'
-              : snapshot.state === 'REQUESTING_PERMISSION'
-                ? 'bg-cyan-400'
-                : snapshot.state === 'PERMISSION_DENIED' ||
-                    snapshot.state === 'CAMERA_ERROR' ||
-                    snapshot.state === 'CAMERA_UNAVAILABLE'
-                  ? 'bg-rose-400'
-                  : 'bg-slate-400'
-          }`}
-          aria-hidden="true"
-        />
-        <span>{t.camera.states[snapshot.state]}</span>
-      </div>
+      {topOverlay ? (
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-10">{topOverlay}</div>
+      ) : (
+        <div className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-2 rounded-full bg-slate-950/85 px-3 py-1.5 text-xs font-semibold text-slate-100 ring-1 ring-white/15">
+          <span
+            className={`h-2.5 w-2.5 rounded-full ${
+              isLive
+                ? 'bg-emerald-400'
+                : snapshot.state === 'REQUESTING_PERMISSION'
+                  ? 'bg-cyan-400'
+                  : snapshot.state === 'PERMISSION_DENIED' ||
+                      snapshot.state === 'CAMERA_ERROR' ||
+                      snapshot.state === 'CAMERA_UNAVAILABLE'
+                    ? 'bg-rose-400'
+                    : 'bg-slate-400'
+            }`}
+            aria-hidden="true"
+          />
+          <span>{t.camera.states[snapshot.state]}</span>
+        </div>
+      )}
+
+      {bottomOverlay && (
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10">{bottomOverlay}</div>
+      )}
     </div>
   );
 }

@@ -77,10 +77,6 @@ describe('Phase 2 Camera Integration (mocked inference engine — NOT real model
     fireEvent.click(screen.getByRole('button', { name: 'Start Assistance' }));
     await waitFor(() => {
       expect(screen.getByText('Assistance Active — Camera Live')).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Start Detection' }));
-    await waitFor(() => {
       expect(initSpy).toHaveBeenCalledTimes(1);
       expect(screen.getByRole('button', { name: 'Pause Detection' })).toBeTruthy();
     });
@@ -118,10 +114,6 @@ describe('Phase 2 Camera Integration (mocked inference engine — NOT real model
     fireEvent.click(screen.getByRole('button', { name: 'Start Assistance' }));
     await waitFor(() => {
       expect(screen.getByText('Assistance Active — Camera Live')).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Start Detection' }));
-    await waitFor(() => {
       expect(screen.getByText('Model Error')).toBeTruthy();
       expect(screen.getByText('Failed to load model (HTTP 404).')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Retry Model' })).toBeTruthy();

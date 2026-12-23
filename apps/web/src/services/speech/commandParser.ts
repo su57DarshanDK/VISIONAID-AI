@@ -25,6 +25,36 @@ const ENGLISH_SYNONYMS: Record<string, string> = {
   bag: 'backpack',
 };
 
+const ASSIST_ROAD_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
+  en: ['assist me with this road', 'check this road', 'assist road', 'help me on this road'],
+  kn: ['ಈ ರಸ್ತೆಯಲ್ಲಿ ಸಹಾಯ ಮಾಡಿ', 'ರಸ್ತೆ ಪರಿಶೀಲಿಸಿ'],
+  hi: ['इस रास्ते में मदद करो', 'रास्ता जांचो', 'इस सड़क पर मदद करो'],
+};
+
+const DESCRIBE_LEFT_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
+  en: ['what is on my left', 'anything on my left', 'check left', 'on my left'],
+  kn: ['ನನ್ನ ಎಡಭಾಗದಲ್ಲಿ ಏನಿದೆ', 'ಎಡಭಾಗ ಪರಿಶೀಲಿಸಿ'],
+  hi: ['मेरे बाईं ओर क्या है', 'बाएं क्या है'],
+};
+
+const DESCRIBE_RIGHT_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
+  en: ['what is on my right', 'anything on my right', 'check right', 'on my right'],
+  kn: ['ನನ್ನ ಬಲಭಾಗದಲ್ಲಿ ಏನಿದೆ', 'ಬಲಭಾಗ ಪರಿಶೀಲಿಸಿ'],
+  hi: ['मेरे दाईं ओर क्या है', 'दाएं क्या है'],
+};
+
+const CHECK_OBSTACLE_AHEAD_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
+  en: ['is there an obstacle ahead', 'obstacle ahead', 'anything ahead', 'is anything in front'],
+  kn: ['ಮುಂದೆ ಏನಾದರೂ ಅಡಚಣೆ ಇದೆಯೇ', 'ಮುಂದೆ ಅಡಚಣೆ ಇದೆಯೇ'],
+  hi: ['क्या आगे कोई बाधा है', 'आगे कोई रुकावट है'],
+};
+
+const READ_TEXT_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
+  en: ['read this text', 'read text', 'read this sign', 'read this'],
+  kn: ['ಈ ಪಠ್ಯವನ್ನು ಓದಿ', 'ಪಠ್ಯ ಓದಿ'],
+  hi: ['यह टेक्स्ट पढ़ो', 'लिखा हुआ पढ़ो'],
+};
+
 /**
  * Draft phrase tables for Kannada (`kn`) and Hindi (`hi`).
  *
@@ -49,9 +79,14 @@ const REPEAT_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
 };
 
 const START_ASSISTANCE_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
-  en: ['start assistance', 'begin assistance'],
-  kn: ['ಸಹಾಯ ಪ್ರಾರಂಭಿಸಿ'],
-  hi: ['सहायता शुरू करें', 'सहायता शुरू करो'],
+  en: [
+    'open the camera and assist me',
+    'open camera and assist me',
+    'start assistance',
+    'begin assistance',
+  ],
+  kn: ['ಕ್ಯಾಮೆರಾ ತೆರೆಯಿರಿ ಮತ್ತು ಸಹಾಯ ಮಾಡಿ', 'ಸಹಾಯ ಪ್ರಾರಂಭಿಸಿ'],
+  hi: ['कैमरा खोलो और मदद करो', 'सहायता शुरू करें', 'सहायता शुरू करो'],
 };
 
 const STOP_ASSISTANCE_PHRASES: Record<SupportedLanguageCode, readonly string[]> = {
@@ -154,6 +189,26 @@ export function parseVoiceCommand(
 
   if (matchesAny(normalized, START_ASSISTANCE_PHRASES[language])) {
     return { intent: 'START_ASSISTANCE', rawTranscript };
+  }
+
+  if (matchesAny(normalized, ASSIST_ROAD_PHRASES[language])) {
+    return { intent: 'ASSIST_ROAD', rawTranscript };
+  }
+
+  if (matchesAny(normalized, READ_TEXT_PHRASES[language])) {
+    return { intent: 'READ_TEXT', rawTranscript };
+  }
+
+  if (matchesAny(normalized, DESCRIBE_LEFT_PHRASES[language])) {
+    return { intent: 'DESCRIBE_LEFT', rawTranscript };
+  }
+
+  if (matchesAny(normalized, DESCRIBE_RIGHT_PHRASES[language])) {
+    return { intent: 'DESCRIBE_RIGHT', rawTranscript };
+  }
+
+  if (matchesAny(normalized, CHECK_OBSTACLE_AHEAD_PHRASES[language])) {
+    return { intent: 'CHECK_OBSTACLE_AHEAD', rawTranscript };
   }
 
   if (matchesAny(normalized, REPEAT_PHRASES[language])) {

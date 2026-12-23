@@ -2,6 +2,7 @@ import React from 'react';
 import type { CameraSnapshot } from '../services/camera/cameraTypes';
 import type { DetectionEngineState } from '../services/detection/detectionTypes';
 import type { SpeechStatusSnapshot } from '../services/speech/speechTypes';
+import type { MicrophonePermissionState } from '../services/speech/voiceCommandTypes';
 import type { TranslationBundle } from '../i18n/translations';
 
 interface SystemStatusScreenProps {
@@ -9,6 +10,7 @@ interface SystemStatusScreenProps {
   readonly detectionState: DetectionEngineState;
   readonly detectionError: string | null;
   readonly speechSnapshot: SpeechStatusSnapshot;
+  readonly micPermissionState: MicrophonePermissionState;
   readonly isOnline: boolean;
   readonly hasMediaDevices: boolean;
   readonly isSecureContext: boolean;
@@ -21,6 +23,7 @@ export function SystemStatusScreen({
   detectionState,
   detectionError,
   speechSnapshot,
+  micPermissionState,
   isOnline,
   hasMediaDevices,
   isSecureContext,
@@ -39,8 +42,13 @@ export function SystemStatusScreen({
     {
       id: 'mic-perm',
       label: t.status.micPermission,
-      value: t.assistance.micNotRequested,
-      tone: 'text-slate-300',
+      value: `${t.assistance.micStates[micPermissionState]} (${micPermissionState})`,
+      tone:
+        micPermissionState === 'GRANTED'
+          ? 'text-emerald-300'
+          : micPermissionState === 'DENIED' || micPermissionState === 'ERROR'
+            ? 'text-rose-300'
+            : 'text-slate-300',
     },
     {
       id: 'browser-compat',

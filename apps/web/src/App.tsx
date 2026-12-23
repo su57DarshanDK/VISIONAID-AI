@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Camera, Settings, ShieldCheck } from 'lucide-react';
+import { Activity, Camera, Navigation, Settings, ShieldCheck } from 'lucide-react';
 import type { SupportedLanguageCode } from '@visionaid/shared-contracts';
 import { cameraService } from './services/camera/cameraService';
 import type { CameraSnapshot } from './services/camera/cameraTypes';
@@ -15,7 +15,12 @@ import type { SpeechStatusSnapshot } from './services/speech/speechTypes';
 import { parseVoiceCommand } from './services/speech/commandParser';
 import { VoiceCommandExecutor } from './services/speech/commandExecutor';
 import { voiceInputService } from './services/speech/voiceInputService';
-import type { SearchTarget, VoiceInputSnapshot } from './services/speech/voiceCommandTypes';
+import { requestMicrophonePermission } from './services/speech/microphoneService';
+import type {
+  MicrophonePermissionState,
+  SearchTarget,
+  VoiceInputSnapshot,
+} from './services/speech/voiceCommandTypes';
 import { depthModelService } from './services/depth/depthModelService';
 import { estimateDepthConfidence } from './services/depth/depthConfidenceEstimator';
 import type {
@@ -42,6 +47,7 @@ import type {
 } from './services/calibration/calibrationTypes';
 import { TRANSLATIONS, type NavTab } from './i18n/translations';
 import { AssistanceScreen } from './components/AssistanceScreen';
+import { NavigationScreen } from './components/NavigationScreen';
 import { CameraScreen } from './components/CameraScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { SystemStatusScreen } from './components/SystemStatusScreen';
@@ -76,6 +82,9 @@ export function App(): React.ReactElement {
   const [voiceSnapshot, setVoiceSnapshot] = useState<VoiceInputSnapshot>(() =>
     voiceInputService.getSnapshot(),
   );
+  const [micPermissionState, setMicPermissionState] =
+    useState<MicrophonePermissionState>('NOT_REQUESTED');
+  const [micPermissionError, setMicPermissionError] = useState<string | null>(null);
   const [activeSearchTarget, setActiveSearchTarget] = useState<SearchTarget | null>(null);
   const [lastCommandFeedback, setLastCommandFeedback] = useState<string | null>(null);
   const [awaitingStopConfirmation, setAwaitingStopConfirmation] = useState<boolean>(false);
@@ -162,7 +171,13 @@ export function App(): React.ReactElement {
       setDetectionMetrics(objectDetectionService.getMetrics());
     });
     const unsubscribeSpeech = speechService.subscribe(setSpeechSnapshot);
-    const unsubscribeVoice = voiceInputService.subscribe(setVoiceSnapshot);
+    const unsubscribeVoice = voiceInputService.subscribe((nextVoice) => {
+      setVoiceSnapshot(nextVoice);
+      if (nextVoice.state === 'PERMISSION_DENIED') {
+        setMicPermissionState('DENIED');
+        setMicPermissionError(nextVoice.lastError);
+      }
+    });
     const unsubscribeDepth = depthModelService.subscribe((nextState, err) => {
       setDepthState(nextState);
       setDepthError(err);
@@ -441,7 +456,37 @@ export function App(): React.ReactElement {
   }, [snapshot.state, isDepthLoopEnabled, depthState, clearScheduledDepthFrame]);
 
   const handleStartAssistance = useCallback(() => {
-    void cameraService.startCamera('environment');
+    setMicPermissionError(null);
+    setMicPermissionState('REQUESTING');
+    setDetectionError(null);
+
+    void (async () => {
+      const [cameraResult, micResult] = await Promise.all([
+        cameraService.startCamera('environment'),
+        requestMicrophonePermission(),
+      ]);
+
+      setMicPermissionState(micResult.state);
+      setMicPermissionError(micResult.errorMessage);
+
+      if (cameraResult.state === 'CAMERA_ACTIVE') {
+        try {
+          if (objectDetectionService.getState() === 'PAUSED') {
+            objectDetectionService.resume();
+          } else if (
+            objectDetectionService.getState() !== 'READY' &&
+            objectDetectionService.getState() !== 'RUNNING'
+          ) {
+            await objectDetectionService.initialize();
+          }
+          if (cameraService.getSnapshot().state === 'CAMERA_ACTIVE') {
+            setIsLoopEnabled(true);
+          }
+        } catch {
+          setIsLoopEnabled(false);
+        }
+      }
+    })();
   }, []);
 
   const handleStopAssistance = useCallback(() => {
@@ -451,6 +496,10 @@ export function App(): React.ReactElement {
     commandExecutorRef.current?.reset();
     setActiveSearchTarget(null);
     setAwaitingStopConfirmation(false);
+    setMicPermissionError(null);
+    setMicPermissionState((prev) =>
+      prev === 'GRANTED' || prev === 'REQUESTING' ? 'NOT_REQUESTED' : prev,
+    );
     speechService.cancelAll(true);
     setIsLoopEnabled(false);
     setDetections([]);
@@ -463,9 +512,15 @@ export function App(): React.ReactElement {
       const executor = commandExecutorRef.current;
       if (!executor) return;
       const parsed = parseVoiceCommand(transcript, languageRef.current);
+      const camActive = cameraService.getSnapshot().state === 'CAMERA_ACTIVE';
+      const detState = objectDetectionService.getState();
+      const detHealthy = detState === 'READY' || detState === 'RUNNING';
       const outcome = executor.execute(parsed, {
         language: languageRef.current,
         latestDetections: latestDetectionsRef.current,
+        spatialResult,
+        cameraActive: camActive,
+        detectionHealthy: detHealthy,
         onStartAssistance: handleStartAssistance,
         onStopAssistance: handleStopAssistance,
       });
@@ -473,9 +528,11 @@ export function App(): React.ReactElement {
       setActiveSearchTarget(outcome.activeSearchTarget);
       setAwaitingStopConfirmation(outcome.awaitingStopConfirmation);
     });
-  }, [handleStartAssistance, handleStopAssistance]);
+  }, [handleStartAssistance, handleStopAssistance, spatialResult]);
 
   const handleStartListening = useCallback(() => {
+    // Allow user speech to interrupt ongoing assistant TTS cleanly.
+    speechService.cancelAll(false);
     voiceInputService.startListening();
   }, []);
 
@@ -666,6 +723,11 @@ export function App(): React.ReactElement {
       label: t.nav.assistance,
       icon: <ShieldCheck className="h-5 w-5" aria-hidden="true" />,
     },
+    {
+      id: 'navigation',
+      label: t.nav.navigation,
+      icon: <Navigation className="h-5 w-5" aria-hidden="true" />,
+    },
     { id: 'camera', label: t.nav.camera, icon: <Camera className="h-5 w-5" aria-hidden="true" /> },
     {
       id: 'settings',
@@ -712,7 +774,6 @@ export function App(): React.ReactElement {
         {activeTab === 'assistance' && (
           <AssistanceScreen
             snapshot={snapshot}
-            language={language}
             t={t}
             highContrast={highContrast}
             detections={detections}
@@ -720,9 +781,11 @@ export function App(): React.ReactElement {
             frameHeight={frameSize.height}
             detectionState={detectionState}
             isLoopEnabled={isLoopEnabled}
-            detectionMetrics={detectionMetrics}
             detectionError={detectionError}
+            micPermissionState={micPermissionState}
+            micPermissionError={micPermissionError}
             voiceSnapshot={voiceSnapshot}
+            speechSnapshot={speechSnapshot}
             activeSearchTarget={activeSearchTarget}
             lastCommandFeedback={lastCommandFeedback}
             awaitingStopConfirmation={awaitingStopConfirmation}
@@ -732,12 +795,13 @@ export function App(): React.ReactElement {
             onStartDetection={handleStartDetection}
             onPauseDetection={handlePauseDetection}
             onResumeDetection={handleResumeDetection}
-            onClearDetections={handleClearDetections}
             onStartListening={handleStartListening}
             onStopListening={handleStopListening}
             onCancelSearch={handleCancelSearch}
           />
         )}
+
+        {activeTab === 'navigation' && <NavigationScreen t={t} highContrast={highContrast} />}
 
         {activeTab === 'camera' && (
           <CameraScreen
@@ -804,6 +868,7 @@ export function App(): React.ReactElement {
             detectionState={detectionState}
             detectionError={detectionError}
             speechSnapshot={speechSnapshot}
+            micPermissionState={micPermissionState}
             isOnline={isOnline}
             hasMediaDevices={hasMediaDevices}
             isSecureContext={isSecureContext}
@@ -817,7 +882,7 @@ export function App(): React.ReactElement {
         aria-label="Primary navigation"
         className="fixed bottom-0 left-0 right-0 z-30 border-t border-navyBorder bg-obsidian/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 py-1.5">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 py-1.5">
           {navItems.map((item) => {
             const current = activeTab === item.id;
             return (

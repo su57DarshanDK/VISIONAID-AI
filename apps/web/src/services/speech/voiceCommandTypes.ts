@@ -1,7 +1,12 @@
 import type { SpeechLocale } from './speechTypes';
 
 export type VoiceCommandIntent =
+  | 'ASSIST_ROAD'
   | 'DESCRIBE_SCENE'
+  | 'DESCRIBE_LEFT'
+  | 'DESCRIBE_RIGHT'
+  | 'CHECK_OBSTACLE_AHEAD'
+  | 'READ_TEXT'
   | 'FIND_OBJECT'
   | 'CANCEL_SEARCH'
   | 'REPEAT_LAST'
@@ -10,6 +15,9 @@ export type VoiceCommandIntent =
   | 'STOP_ASSISTANCE'
   | 'CONFIRM_STOP_ASSISTANCE'
   | 'UNKNOWN';
+
+export type MicrophonePermissionState =
+  'NOT_REQUESTED' | 'REQUESTING' | 'GRANTED' | 'DENIED' | 'UNAVAILABLE' | 'ERROR';
 
 export interface SearchTarget {
   readonly classId: number;
