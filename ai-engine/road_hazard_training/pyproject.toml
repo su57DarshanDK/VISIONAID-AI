@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "visionaid-road-hazard-training"
+version = "0.1.0"
+description = "YOLOX-Tiny 6-class road hazard training configuration, readiness gating, checkpointing, evaluation, and ONNX export preparation for VISIONAID AI."
+requires-python = ">=3.11"
+dependencies = [
+  "pillow>=10.4.0",
+  "pyyaml>=6.0.2",
+  "numpy>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

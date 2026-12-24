@@ -50,6 +50,8 @@ __pycache__/
 venv/
 .pytest_cache/
 .mypy_cache/
+ai-engine/road_hazard_training/runs/
+ai-engine/road_hazard_training/checkpoints/
 
 # Model Weights & Datasets (never commit large binary weights or street imagery)
 *.onnx
