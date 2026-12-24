@@ -9,6 +9,8 @@ from pathlib import Path
 
 from .acquisition import download_file_resumable, safe_extract_zip
 from .annotations import find_orphaned_label_files, parse_and_validate_yolo_label
+from .annotator_server import start_annotator_server
+from .audit import run_dataset_audit, save_dataset_audit_report
 from .collection import create_collection_session_scaffold
 from .constants import DATASET_SUBDIRS, DEFAULT_RANDOM_SEED
 from .importers import stage_zeno_footpath_dataset
@@ -70,6 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     p_split.add_argument("--seed", type=int, default=DEFAULT_RANDOM_SEED)
 
     sub.add_parser("report", help="Generate dataset balance & quality report")
+    sub.add_parser("audit", help="Run comprehensive non-destructive dataset audit")
+    p_ui = sub.add_parser("annotate-ui", help="Start local dev-only annotation & review UI")
+    p_ui.add_argument("--port", type=int, default=8765)
     sub.add_parser("export-yolox", help="Export YOLOX training config and split lists")
 
     p_acq = sub.add_parser(
@@ -177,6 +182,25 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(f"Saved quality report -> {root / 'reports' / 'dataset_quality_report.json'}")
             return 0
+
+    if args.command == "audit":
+        audit_rep = run_dataset_audit(root)
+        save_dataset_audit_report(
+            audit_rep,
+            root / "reports" / "dataset_audit_report.json",
+            root / "reports" / "dataset_audit_report.md",
+        )
+        print(json.dumps(audit_rep, indent=2))
+        return 0
+
+    if args.command == "annotate-ui":
+        srv = start_annotator_server(root, port=int(args.port))
+        print(f"Local annotator running at http://127.0.0.1:{args.port}/ (Ctrl+C to stop)")
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            srv.shutdown()
+        return 0
 
         written = export_yolox_dataset(bundle, root / "processed", root / "annotations", root / "exports")
         print(f"Exported YOLOX config ({len(written)} files) -> {root / 'exports'}")

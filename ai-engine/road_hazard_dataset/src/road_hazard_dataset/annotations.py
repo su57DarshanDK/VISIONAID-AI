@@ -35,6 +35,8 @@ def parse_and_validate_yolo_label(
     label_path: Path,
     *,
     is_ambiguous_ignored: bool = False,
+    min_box_side: float = 0.005,
+    min_box_area: float = 0.00005,
 ) -> AnnotationValidationResult:
     """
     Validate a YOLO normalized bounding-box file:
@@ -94,6 +96,22 @@ def parse_and_validate_yolo_label(
         eps = 1e-4
         if (cx - w / 2.0) < -eps or (cx + w / 2.0) > 1.0 + eps or (cy - h / 2.0) < -eps or (cy + h / 2.0) > 1.0 + eps:
             errors.append(f"Line {line_no}: box extends outside [0, 1] image bounds")
+            continue
+
+        if w < min_box_side or h < min_box_side or (w * h) < min_box_area:
+            errors.append(f"Line {line_no}: degenerate or extremely small box ({w:.5f}x{h:.5f})")
+            continue
+
+        dup_found = any(
+            b.class_id == class_id
+            and abs(b.cx - cx) < 1e-4
+            and abs(b.cy - cy) < 1e-4
+            and abs(b.width - w) < 1e-4
+            and abs(b.height - h) < 1e-4
+            for b in boxes
+        )
+        if dup_found:
+            errors.append(f"Line {line_no}: duplicate annotation record")
             continue
 
         boxes.append(

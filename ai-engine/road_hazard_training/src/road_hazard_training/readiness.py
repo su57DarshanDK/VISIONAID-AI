@@ -20,13 +20,20 @@ HAZARD_CLASSES: tuple[str, ...] = (
 @dataclass(frozen=True)
 class DatasetReadinessReport:
     schema_version: str
+    images_acquired: int
+    images_approved_by_licence: int
     total_accepted_images: int
     total_rejected_images: int
+    images_passing_privacy_review: int
+    images_with_valid_annotations: int
+    images_with_approved_empty_negatives: int
+    hard_negative_count: int
     exact_duplicates: int
     near_duplicates: int
     approved_sources: tuple[str, ...]
     excluded_unapproved_sources: tuple[str, ...]
     objects_per_class: dict[str, int]
+    per_class_readiness: dict[str, dict[str, Any]]
     missing_classes: tuple[str, ...]
     distinct_scene_groups: int
     ready_for_3way_split: bool
@@ -48,6 +55,7 @@ def evaluate_dataset_readiness(data_root: Path) -> DatasetReadinessReport:
     ingestion_path = data_root / "manifests" / "ingestion_manifest.json"
     quality_path = data_root / "reports" / "dataset_quality_report.json"
     privacy_path = data_root / "reports" / "privacy_review_report.json"
+    reviews_path = data_root / "manifests" / "review_decisions.json"
 
     blockers: list[str] = []
     limitations: list[str] = []
@@ -69,13 +77,23 @@ def evaluate_dataset_readiness(data_root: Path) -> DatasetReadinessReport:
         blockers.append("Missing ingestion_manifest.json or dataset_quality_report.json.")
         return DatasetReadinessReport(
             schema_version="1.0.0",
+            images_acquired=0,
+            images_approved_by_licence=0,
             total_accepted_images=0,
             total_rejected_images=0,
+            images_passing_privacy_review=0,
+            images_with_valid_annotations=0,
+            images_with_approved_empty_negatives=0,
+            hard_negative_count=0,
             exact_duplicates=0,
             near_duplicates=0,
             approved_sources=tuple(approved_sources),
             excluded_unapproved_sources=tuple(excluded_sources),
             objects_per_class={c: 0 for c in HAZARD_CLASSES},
+            per_class_readiness={
+                c: {"boxCount": 0, "ready": False, "reason": "Dataset not ingested yet."}
+                for c in HAZARD_CLASSES
+            },
             missing_classes=HAZARD_CLASSES,
             distinct_scene_groups=0,
             ready_for_3way_split=False,
@@ -89,12 +107,36 @@ def evaluate_dataset_readiness(data_root: Path) -> DatasetReadinessReport:
         )
 
     quality: dict[str, Any] = json.loads(quality_path.read_text(encoding="utf-8"))
+    ingestion: dict[str, Any] = json.loads(ingestion_path.read_text(encoding="utf-8"))
     counts = quality.get("counts", {})
+    total_acquired = int(counts.get("totalImages", 0))
     accepted_images = int(counts.get("acceptedImages", 0))
     rejected_images = int(counts.get("rejectedImages", 0))
     exact_dups = int(counts.get("exactDuplicates", 0))
     near_dups = int(counts.get("nearDuplicates", 0))
     hard_negatives = int(counts.get("hardNegativeImages", 0))
+
+    approved_set = set(approved_sources)
+    images_approved_by_licence = sum(
+        1
+        for r in ingestion.get("records", [])
+        if r.get("quality_status") == "accepted" and r.get("source_dataset") in approved_set
+    )
+
+    ann_comp = quality.get("annotationCompletion", {})
+    valid_annotated_imgs = int(ann_comp.get("annotatedWithBoxes", 0))
+
+    privacy_cleared_count = 0
+    approved_empty_negs = 0
+    approved_hard_negs = hard_negatives
+    if reviews_path.exists():
+        rev_data = json.loads(reviews_path.read_text(encoding="utf-8"))
+        for dec in rev_data.get("decisions", []):
+            if dec.get("privacy_review_status") in ("cleared_no_pii", "cleared_anonymized"):
+                privacy_cleared_count += 1
+            if dec.get("is_hard_negative") and dec.get("annotation_review_status") == "approved":
+                approved_hard_negs += 1
+                approved_empty_negs += 1
 
     objects_per_class = {
         cls: int(quality.get("annotatedObjectsPerClass", {}).get(cls, 0))
@@ -133,23 +175,62 @@ def evaluate_dataset_readiness(data_root: Path) -> DatasetReadinessReport:
             "RDD2022 staged pilot (50 images / 110 D40 boxes) is excluded because approvedForTraining=false."
         )
 
+    if privacy_cleared_count == 0 and accepted_images > 0:
+        blockers.append("Zero images have completed manual privacy review.")
+
+    per_class_readiness: dict[str, dict[str, Any]] = {}
+    for cls in HAZARD_CLASSES:
+        cnt = objects_per_class[cls]
+        if cnt == 0:
+            per_class_readiness[cls] = {
+                "boxCount": 0,
+                "ready": False,
+                "reason": "Zero training-approved annotations available.",
+            }
+        elif not ready_3way:
+            per_class_readiness[cls] = {
+                "boxCount": cnt,
+                "ready": False,
+                "reason": "Insufficient distinct scene groups (< 3) for independent train/val/test split.",
+            }
+        elif cnt < 100:
+            per_class_readiness[cls] = {
+                "boxCount": cnt,
+                "ready": False,
+                "reason": f"Below initial 100-box acquisition target ({cnt} boxes).",
+            }
+        else:
+            per_class_readiness[cls] = {
+                "boxCount": cnt,
+                "ready": True,
+                "reason": "Meets initial acquisition & split criteria.",
+            }
+
     ready_six_class = (
         accepted_images >= 600
         and len(missing_classes) == 0
         and ready_3way
         and leakage_passed
+        and privacy_cleared_count > 0
     )
     ready_smoke = accepted_images >= 10 and leakage_passed
 
     return DatasetReadinessReport(
         schema_version="1.0.0",
+        images_acquired=total_acquired,
+        images_approved_by_licence=images_approved_by_licence,
         total_accepted_images=accepted_images,
         total_rejected_images=rejected_images,
+        images_passing_privacy_review=privacy_cleared_count,
+        images_with_valid_annotations=valid_annotated_imgs,
+        images_with_approved_empty_negatives=approved_empty_negs,
+        hard_negative_count=approved_hard_negs,
         exact_duplicates=exact_dups,
         near_duplicates=near_dups,
         approved_sources=tuple(approved_sources),
         excluded_unapproved_sources=tuple(excluded_sources),
         objects_per_class=objects_per_class,
+        per_class_readiness=per_class_readiness,
         missing_classes=missing_classes,
         distinct_scene_groups=distinct_scenes,
         ready_for_3way_split=ready_3way,
