@@ -79,6 +79,37 @@ def generate_dataset_quality_report(
         if r.hard_negative_category in hard_neg_categories:
             hard_neg_categories[r.hard_negative_category] += 1
 
+    orientation_dist = dict(sorted(Counter(r.capture_orientation for r in accepted).items()))
+    session_dist = dict(sorted(Counter(r.collection_session for r in accepted).items()))
+    lighting_dist = dict(sorted(Counter(r.lighting_condition for r in accepted).items()))
+    weather_dist = dict(sorted(Counter(r.weather_condition for r in accepted).items()))
+    privacy_dist = dict(sorted(Counter(r.privacy_review_status for r in accepted).items()))
+
+    annotated_with_boxes = 0
+    invalid_annotations = 0
+    pending_annotations = 0
+    for rec in accepted:
+        ann = annotations_by_id.get(rec.image_id)
+        if ann is None:
+            pending_annotations += 1
+        elif not ann.valid:
+            invalid_annotations += 1
+        elif not ann.is_empty_negative:
+            annotated_with_boxes += 1
+
+    completed_annotations = annotated_with_boxes + empty_label_images
+    completion_pct = (
+        round(100.0 * completed_annotations / len(accepted), 2) if accepted else 0.0
+    )
+
+    distinct_scenes = len(scene_dist)
+    split_ready = (
+        len(accepted) >= 3
+        and distinct_scenes >= 3
+        and split_bundle.leakage_report.passed
+        and len(split_bundle.flagged_ungrouped) == 0
+    )
+
     missing_classes = [name for name, cnt in objects_per_class.items() if cnt == 0]
 
     license_status = {
@@ -137,6 +168,25 @@ def generate_dataset_quality_report(
         "resolutionDistribution": resolution_dist,
         "sourceDatasetDistribution": source_dist,
         "sceneDistribution": scene_dist,
+        "collectionSessionDistribution": session_dist,
+        "captureOrientationDistribution": orientation_dist,
+        "lightingDistribution": lighting_dist,
+        "weatherDistribution": weather_dist,
+        "annotationCompletion": {
+            "totalAccepted": len(accepted),
+            "annotatedWithBoxes": annotated_with_boxes,
+            "emptyNegativeLabels": empty_label_images,
+            "pendingOrMissing": pending_annotations,
+            "invalidLabels": invalid_annotations,
+            "completionPercent": completion_pct,
+        },
+        "privacyReviewSummary": privacy_dist,
+        "splitReadiness": {
+            "readyFor3WaySplit": split_ready,
+            "distinctSceneGroups": distinct_scenes,
+            "leakagePassed": split_bundle.leakage_report.passed,
+            "flaggedUngroupedCount": len(split_bundle.flagged_ungrouped),
+        },
         "rejectionReasonDistribution": rejection_dist,
         "hardNegativeCategoryDistribution": hard_neg_categories,
         "splitDistributions": {

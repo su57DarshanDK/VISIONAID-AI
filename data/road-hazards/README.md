@@ -28,10 +28,10 @@ data/road-hazards/
 | `4`      | `road_debris`           | `ROAD_DEBRIS`           |
 | `5`      | `construction_obstacle` | `CONSTRUCTION_OBSTACLE` |
 
-## Placing Licensed Source Datasets
+## Placing Licensed Source Datasets & First-Party Captures
 
 1. **Verify license first** in `manifests/source_registry.json`. Never place a dataset with `licenseVerificationStatus !== "verified"` or unapproved redistribution/usage terms into training.
 2. Create a folder under `raw/<dataset_id>/<scene_or_sequence_id>/` (e.g., `raw/chennai_drainage_zenodo/seq_001/`).
-3. For first-party consented pedestrian captures, group clips/bursts by walking route & session under `raw/first_party_pedestrian/<city_date_route_seq>/`.
-4. For hard-negative background scenes (shadows, flat puddles, intact manhole covers, normal paver tiles), place under `raw/hard_negatives/<scene_id>/` or tag via the ingestion CLI.
-5. Run the Python pipeline (`ai-engine/road_hazard_dataset/`) to ingest, check SHA-256 & perceptual duplicates, run local privacy review, annotate, split by scene, validate, and export for YOLOX.
+3. For first-party consented pedestrian captures (Phase 5.2.1), use the CLI helper to create `raw/first_party_pedestrian_india/<session_id>/<scene_group_id>/` with a privacy-safe `session_metadata.json` (see [Collection Protocol](../../docs/road-hazards/collection-protocol.md) and [iPhone 14 Collection Guide](../../docs/road-hazards/iphone-collection-guide.md)).
+4. For hard-negative background scenes (shadows, flat puddles, intact manhole covers, normal paver tiles), place under `raw/<dataset_id>/<session_or_scene>/hard_negatives/<category>/`.
+5. Run the Python pipeline (`ai-engine/road_hazard_dataset/`) to ingest, strip EXIF/GPS metadata, check SHA-256 & perceptual duplicates, run local privacy review ([Privacy Checklist](../../docs/road-hazards/privacy-review-checklist.md)), validate annotations ([Annotation Checklist](../../docs/road-hazards/annotation-quality-checklist.md)), split by scene, report, and export for YOLOX.

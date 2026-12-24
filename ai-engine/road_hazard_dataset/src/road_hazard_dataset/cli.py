@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from .annotations import find_orphaned_label_files, parse_and_validate_yolo_label
+from .collection import create_collection_session_scaffold
 from .constants import DATASET_SUBDIRS, DEFAULT_RANDOM_SEED
 from .ingestion import IngestedImageRecord, ingest_raw_directory, save_ingestion_manifest
 from .privacy import run_privacy_review, save_privacy_report
@@ -43,6 +44,18 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("init-dirs", help="Ensure local dataset subdirectories exist")
+
+    p_coll = sub.add_parser(
+        "init-collection-session",
+        help="Create a first-party collection session & scene folder with privacy-safe metadata",
+    )
+    p_coll.add_argument("--session", required=True, help="Collection session ID")
+    p_coll.add_argument("--scene", required=True, help="Scene group ID")
+    p_coll.add_argument("--category", default="pothole", help="Hazard or hard-negative category")
+    p_coll.add_argument("--lighting", default="daylight_clear", help="Lighting condition")
+    p_coll.add_argument("--weather", default="dry", help="Weather condition")
+    p_coll.add_argument("--consent-confirmed", action="store_true", help="Confirm collection consent")
+
     sub.add_parser("validate-registry", help="Validate source_registry.json")
     sub.add_parser("ingest", help="Ingest raw images with SHA-256 & perceptual deduplication")
 
@@ -66,6 +79,19 @@ def main(argv: list[str] | None = None) -> int:
         for d in DATASET_SUBDIRS:
             (root / d).mkdir(parents=True, exist_ok=True)
         print(f"Initialized dataset directories under {root}")
+        return 0
+
+    if args.command == "init-collection-session":
+        created = create_collection_session_scaffold(
+            root / "raw",
+            args.session,
+            args.scene,
+            hazard_category=args.category,
+            lighting_condition=args.lighting,
+            weather_condition=args.weather,
+            consent_confirmed=bool(args.consent_confirmed),
+        )
+        print(f"Created collection session folder -> {created}")
         return 0
 
     if args.command == "validate-registry":

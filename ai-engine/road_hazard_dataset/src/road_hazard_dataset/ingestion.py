@@ -11,11 +11,13 @@ from typing import Iterable
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .collection import load_nearest_session_metadata
 from .constants import (
     DEFAULT_MIN_HEIGHT,
     DEFAULT_MIN_WIDTH,
     DEFAULT_NEAR_DUPLICATE_HAMMING_THRESHOLD,
     HARD_NEGATIVE_CATEGORIES,
+    HAZARD_CLASSES,
     SUPPORTED_IMAGE_EXTENSIONS,
 )
 from .registry import DatasetSourceEntry
@@ -41,6 +43,14 @@ class IngestedImageRecord:
     viewpoint: str
     is_hard_negative: bool
     hard_negative_category: str | None
+    collection_session: str = "default_session"
+    hazard_category: str = "unassigned"
+    capture_orientation: str = "unknown"
+    lighting_condition: str = "unknown"
+    weather_condition: str = "unknown"
+    annotation_status: str = "pending"
+    privacy_review_status: str = "pending"
+    license_status: str = "unverified"
 
 
 def compute_sha256(file_path: Path) -> str:
@@ -73,14 +83,26 @@ def hamming_distance_hex(hash_a: str, hash_b: str) -> int:
     return (int(hash_a, 16) ^ int(hash_b, 16)).bit_count()
 
 
-def _infer_scene_group(rel_parts: tuple[str, ...]) -> str | None:
+def _infer_session_and_scene(rel_parts: tuple[str, ...]) -> tuple[str, str | None]:
     """
-    Expect layout: <dataset_id>/<scene_group_id>/<filename> (or deeper under scene_group_id).
-    Returns None if no scene folder exists so ungrouped images are flagged rather than silently split.
+    Support:
+      - <dataset_id>/<session_id>/<scene_group_id>/<filename> (>= 4 parts)
+      - <dataset_id>/<scene_group_id>/<filename> (3 parts; session defaults to scene_group_id)
+    Returns (session_id, None) if no scene folder exists so ungrouped images are flagged.
     """
-    if len(rel_parts) >= 3:
-        return rel_parts[1]
-    return None
+    if len(rel_parts) >= 4:
+        return rel_parts[1], rel_parts[2]
+    if len(rel_parts) == 3:
+        return rel_parts[1], rel_parts[1]
+    return "default_session", None
+
+
+def _compute_orientation(width: int, height: int) -> str:
+    if height > width:
+        return "portrait"
+    if width > height:
+        return "landscape"
+    return "square"
 
 
 def ingest_raw_directory(
@@ -113,20 +135,36 @@ def ingest_raw_directory(
     )
 
     for file_path in candidate_files:
+        if file_path.name == "session_metadata.json":
+            continue
+
         rel_path = file_path.relative_to(raw_dir)
         parts = rel_path.parts
         dataset_id = parts[0] if len(parts) >= 1 else "unknown"
-        scene_group = _infer_scene_group(parts)
+        inferred_session, scene_group = _infer_session_and_scene(parts)
+        session_meta = load_nearest_session_metadata(file_path, raw_dir, inferred_session)
         is_hard_neg = hard_negative_dir_marker in parts
         hard_neg_cat: str | None = None
         if is_hard_neg:
             marker_idx = parts.index(hard_negative_dir_marker)
             if marker_idx + 1 < len(parts) - 1 and parts[marker_idx + 1] in HARD_NEGATIVE_CATEGORIES:
                 hard_neg_cat = parts[marker_idx + 1]
+
+        inferred_hazard_cat = session_meta.hazard_category
+        if inferred_hazard_cat == "unassigned":
+            if is_hard_neg:
+                inferred_hazard_cat = hard_neg_cat or "hard_negative"
+            else:
+                for part in parts:
+                    if part in HAZARD_CLASSES:
+                        inferred_hazard_cat = part
+                        break
+
         viewpoint = "pedestrian" if dataset_id in pedestrian_set else "vehicle_or_mixed"
 
         source_entry = approved_sources.get(dataset_id)
         license_ref = source_entry.image_license if source_entry else "UNAPPROVED_OR_UNKNOWN"
+        license_status = source_entry.license_verification_status if source_entry else "unverified"
 
         def make_rejected(
             reason: str,
@@ -157,6 +195,16 @@ def ingest_raw_directory(
                 viewpoint=viewpoint,
                 is_hard_negative=is_hard_neg,
                 hard_negative_category=hard_neg_cat,
+                collection_session=session_meta.collection_session,
+                hazard_category=inferred_hazard_cat,
+                capture_orientation=(
+                    _compute_orientation(width, height) if width and height else "unknown"
+                ),
+                lighting_condition=session_meta.lighting_condition,
+                weather_condition=session_meta.weather_condition,
+                annotation_status="pending",
+                privacy_review_status="pending",
+                license_status=license_status,
             )
 
         if source_entry is None:
@@ -266,6 +314,14 @@ def ingest_raw_directory(
                 viewpoint=viewpoint,
                 is_hard_negative=is_hard_neg,
                 hard_negative_category=hard_neg_cat,
+                collection_session=session_meta.collection_session,
+                hazard_category=inferred_hazard_cat,
+                capture_orientation=_compute_orientation(width, height),
+                lighting_condition=session_meta.lighting_condition,
+                weather_condition=session_meta.weather_condition,
+                annotation_status="pending",
+                privacy_review_status="pending",
+                license_status=license_status,
             )
         )
 
