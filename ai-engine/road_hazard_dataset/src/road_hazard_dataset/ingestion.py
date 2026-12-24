@@ -135,11 +135,10 @@ def ingest_raw_directory(
     )
 
     for file_path in candidate_files:
-        if file_path.name == "session_metadata.json":
-            continue
-
         rel_path = file_path.relative_to(raw_dir)
         parts = rel_path.parts
+        if file_path.suffix.lower() == ".json" or any(part.startswith("_") for part in parts):
+            continue
         dataset_id = parts[0] if len(parts) >= 1 else "unknown"
         inferred_session, scene_group = _infer_session_and_scene(parts)
         session_meta = load_nearest_session_metadata(file_path, raw_dir, inferred_session)

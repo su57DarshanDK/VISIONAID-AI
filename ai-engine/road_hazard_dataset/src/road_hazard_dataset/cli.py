@@ -7,9 +7,11 @@ import json
 import sys
 from pathlib import Path
 
+from .acquisition import download_file_resumable, safe_extract_zip
 from .annotations import find_orphaned_label_files, parse_and_validate_yolo_label
 from .collection import create_collection_session_scaffold
 from .constants import DATASET_SUBDIRS, DEFAULT_RANDOM_SEED
+from .importers import stage_zeno_footpath_dataset
 from .ingestion import IngestedImageRecord, ingest_raw_directory, save_ingestion_manifest
 from .privacy import run_privacy_review, save_privacy_report
 from .registry import (
@@ -69,6 +71,12 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("report", help="Generate dataset balance & quality report")
     sub.add_parser("export-yolox", help="Export YOLOX training config and split lists")
+
+    p_acq = sub.add_parser(
+        "acquire-zenodo-footpath",
+        help="Resumably download, verify, extract, and stage Zenodo 15414238 (CC BY 4.0)",
+    )
+    p_acq.add_argument("--skip-extract", action="store_true", help="Download and verify MD5 only")
 
     args = parser.parse_args(argv)
     root: Path = args.data_root
@@ -172,6 +180,29 @@ def main(argv: list[str] | None = None) -> int:
 
         written = export_yolox_dataset(bundle, root / "processed", root / "annotations", root / "exports")
         print(f"Exported YOLOX config ({len(written)} files) -> {root / 'exports'}")
+        return 0
+
+    if args.command == "acquire-zenodo-footpath":
+        dl_dir = root / "staging" / "downloads" / "zenodo_15414238"
+        zip_path = dl_dir / "Indian_Footpath_Damage_Segmentation_Dataset.zip"
+        res = download_file_resumable(
+            "https://zenodo.org/records/15414238/files/Indian%20Footpath%20Damage%20Segmentation%20Dataset.zip?download=1",
+            zip_path,
+            expected_size_bytes=4504525071,
+            expected_md5="edafaba9d33ba8d9c3e989a33e0affb4",
+            timeout_sec=30,
+        )
+        if res.status == "failed":
+            print(f"Error downloading Zenodo 15414238: {res.error}", file=sys.stderr)
+            return 1
+        if not args.skip_extract:
+            extract_dir = root / "staging" / "extracted" / "zenodo_15414238"
+            safe_extract_zip(zip_path, extract_dir)
+            staged = stage_zeno_footpath_dataset(extract_dir, root / "raw" / "indian_footpath_zenodo_15414238")
+            # Convert matched masks into YOLO broken_footpath labels after ingestion
+            print(json.dumps({"download": res.status, "staged": {k: v for k, v in staged.items() if k != "pairs"}}, indent=2))
+        else:
+            print(json.dumps({"download": res.status, "sha256": res.sha256, "md5": res.md5}, indent=2))
         return 0
 
     return 1
