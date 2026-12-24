@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react';
+import type { CameraState } from '../services/camera/cameraTypes';
+import type { DepthEngineState } from '../services/depth/depthTypes';
+import type { DetectionEngineState } from '../services/detection/detectionTypes';
 import type { HazardDetectionResult, HazardEngineStatus } from '../services/hazards/hazardTypes';
+import type { RuntimePerformanceSnapshot } from '../services/runtime/runtimePerformanceMonitor';
+import type { SpeechStatusSnapshot } from '../services/speech/speechTypes';
 
 export interface HazardDebugPanelProps {
   readonly status: HazardEngineStatus;
@@ -9,12 +14,17 @@ export interface HazardDebugPanelProps {
   readonly metricCalibrated: boolean;
   readonly warningsEnabled: boolean;
   readonly highContrast: boolean;
+  readonly cameraState?: CameraState;
+  readonly detectionState?: DetectionEngineState;
+  readonly depthState?: DepthEngineState;
+  readonly speechSnapshot?: SpeechStatusSnapshot | null;
+  readonly runtimePerf?: RuntimePerformanceSnapshot | null;
 }
 
 /**
- * Expandable developer-only status panel for the Phase 5.7 road-hazard runtime.
+ * Expandable developer-only diagnostics panel for the Phase 5.7/5.8 runtime.
  * Collapsed by default so normal pedestrian assistance remains uncluttered.
- * Never displays fabricated detections or unvalidated distance claims.
+ * Never displays fabricated detections or invented iPhone metrics.
  */
 export function HazardDebugPanel({
   status,
@@ -23,6 +33,11 @@ export function HazardDebugPanel({
   metricCalibrated,
   warningsEnabled,
   highContrast,
+  cameraState,
+  detectionState,
+  depthState,
+  speechSnapshot,
+  runtimePerf,
 }: HazardDebugPanelProps): React.ReactElement {
   const [expanded, setExpanded] = useState(false);
   const cardBorder = highContrast ? 'border-2 border-cyan-300' : 'border border-navyBorder';
@@ -44,7 +59,7 @@ export function HazardDebugPanel({
             id="hazard-debug-heading"
             className="text-sm font-bold uppercase tracking-wide text-cyan-300"
           >
-            Road Hazard Runtime (Dev View)
+            Road Hazard & Runtime Diagnostics (Dev View)
           </h3>
         </div>
         <div className="flex items-center gap-2">
@@ -63,38 +78,51 @@ export function HazardDebugPanel({
         <div className="flex flex-col gap-2 text-xs text-slate-200">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-slate-950/70 p-2.5 ring-1 ring-white/10">
+              <span className="block text-[10px] uppercase text-slate-400">
+                Camera / Object / Depth
+              </span>
+              <span className="font-bold text-white">
+                {cameraState ?? 'UNKNOWN'} / {detectionState ?? 'UNKNOWN'} /{' '}
+                {depthState ?? 'UNKNOWN'}
+              </span>
+            </div>
+            <div className="rounded-xl bg-slate-950/70 p-2.5 ring-1 ring-white/10">
               <span className="block text-[10px] uppercase text-slate-400">Validation Status</span>
               <span className="font-bold text-amber-300">{status.validationStatus}</span>
             </div>
             <div className="rounded-xl bg-slate-950/70 p-2.5 ring-1 ring-white/10">
               <span className="block text-[10px] uppercase text-slate-400">Inference Latency</span>
               <span className="font-bold text-white">
-                {status.framesProcessed > 0 ? `${status.lastInferenceMs.toFixed(1)} ms` : 'N/A'}
+                Obj {runtimePerf ? `${runtimePerf.objectInferenceMs.toFixed(1)}ms` : 'N/A'} | Depth{' '}
+                {runtimePerf ? `${runtimePerf.depthInferenceMs.toFixed(1)}ms` : 'N/A'} | Haz{' '}
+                {status.framesProcessed > 0 ? `${status.lastInferenceMs.toFixed(1)}ms` : 'N/A'}
               </span>
             </div>
             <div className="rounded-xl bg-slate-950/70 p-2.5 ring-1 ring-white/10">
-              <span className="block text-[10px] uppercase text-slate-400">Depth Association</span>
+              <span className="block text-[10px] uppercase text-slate-400">
+                Stale / Dropped / Memory
+              </span>
               <span className="font-bold text-white">
-                {depthAvailable ? 'Available (Relative)' : 'Unavailable'}
+                {runtimePerf?.staleResults ?? status.staleResultsDropped} stale /{' '}
+                {runtimePerf?.droppedFrames ?? status.framesDropped} drop /{' '}
+                {runtimePerf?.memoryUsedMb != null ? `${runtimePerf.memoryUsedMb} MB` : 'N/A'}
               </span>
             </div>
             <div className="rounded-xl bg-slate-950/70 p-2.5 ring-1 ring-white/10">
-              <span className="block text-[10px] uppercase text-slate-400">Metric Calibration</span>
+              <span className="block text-[10px] uppercase text-slate-400">
+                Depth & Calibration
+              </span>
               <span className="font-bold text-white">
+                {depthAvailable ? 'Relative Depth' : 'Unavailable'} |{' '}
                 {metricCalibrated ? 'Calibrated' : 'Not Validated'}
               </span>
             </div>
             <div className="rounded-xl bg-slate-950/70 p-2.5 ring-1 ring-white/10">
-              <span className="block text-[10px] uppercase text-slate-400">Voice Warnings</span>
+              <span className="block text-[10px] uppercase text-slate-400">Speech & Warnings</span>
               <span className="font-bold text-white">
-                {warningsEnabled && status.validationStatus === 'VALIDATED'
-                  ? 'Armed'
-                  : 'Gated (Requires Validated Model)'}
+                {speechSnapshot?.state ?? 'IDLE'} (q={speechSnapshot?.queueLength ?? 0}) |{' '}
+                {warningsEnabled && status.validationStatus === 'VALIDATED' ? 'Armed' : 'Gated'}
               </span>
-            </div>
-            <div className="rounded-xl bg-slate-950/70 p-2.5 ring-1 ring-white/10">
-              <span className="block text-[10px] uppercase text-slate-400">Engine State</span>
-              <span className="font-bold text-white">{status.state}</span>
             </div>
           </div>
 

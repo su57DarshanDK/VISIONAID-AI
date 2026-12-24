@@ -26,6 +26,8 @@ import { SpatialDebugPanel } from './SpatialDebugPanel';
 import { CalibrationDebugPanel } from './CalibrationDebugPanel';
 import { HazardDebugPanel } from './HazardDebugPanel';
 import type { HazardDetectionResult, HazardEngineStatus } from '../services/hazards/hazardTypes';
+import type { RuntimePerformanceSnapshot } from '../services/runtime/runtimePerformanceMonitor';
+import type { SpeechStatusSnapshot } from '../services/speech/speechTypes';
 
 const DEFAULT_HAZARD_STATUS: HazardEngineStatus = {
   state: 'IDLE',
@@ -65,6 +67,8 @@ interface CameraScreenProps {
   readonly hazardStatus?: HazardEngineStatus;
   readonly hazardResult?: HazardDetectionResult | null;
   readonly hazardWarningsEnabled?: boolean;
+  readonly runtimePerf?: RuntimePerformanceSnapshot | null;
+  readonly speechSnapshot?: SpeechStatusSnapshot | null;
   readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartCamera: () => void;
   readonly onStopCamera: () => void;
@@ -109,6 +113,8 @@ export function CameraScreen({
   hazardStatus = DEFAULT_HAZARD_STATUS,
   hazardResult = null,
   hazardWarningsEnabled = false,
+  runtimePerf = null,
+  speechSnapshot = null,
   onVideoElement,
   onStartCamera,
   onStopCamera,
@@ -245,6 +251,11 @@ export function CameraScreen({
         metricCalibrated={calibrationProfile !== null}
         warningsEnabled={hazardWarningsEnabled}
         highContrast={highContrast}
+        cameraState={snapshot.state}
+        detectionState={detectionState}
+        depthState={depthState}
+        speechSnapshot={speechSnapshot}
+        runtimePerf={runtimePerf}
       />
     </section>
   );

@@ -31,6 +31,11 @@ import type {
 } from './services/depth/depthTypes';
 import { SpatialResultProcessor } from './services/spatial/spatialResultProcessor';
 import type { SpatialResult } from './services/spatial/spatialTypes';
+import { SharedFrameManager } from './services/runtime/sharedFrameManager';
+import {
+  RuntimePerformanceMonitor,
+  type RuntimePerformanceSnapshot,
+} from './services/runtime/runtimePerformanceMonitor';
 import {
   CalibrationDataCollector,
   DEFAULT_PREPROCESSING_VERSION,
@@ -124,8 +129,15 @@ export function App(): React.ReactElement {
   });
 
   const videoElRef = useRef<HTMLVideoElement | null>(null);
-  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const depthCaptureCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sharedFrameManagerRef = useRef<SharedFrameManager | null>(null);
+  if (!sharedFrameManagerRef.current) {
+    sharedFrameManagerRef.current = new SharedFrameManager();
+  }
+  const perfMonitorRef = useRef<RuntimePerformanceMonitor | null>(null);
+  if (!perfMonitorRef.current) {
+    perfMonitorRef.current = new RuntimePerformanceMonitor();
+  }
+  const [runtimePerf, setRuntimePerf] = useState<RuntimePerformanceSnapshot | null>(null);
   const timerRef = useRef<number | null>(null);
   const depthTimerRef = useRef<number | null>(null);
   const commandExecutorRef = useRef<VoiceCommandExecutor | null>(null);
@@ -192,8 +204,8 @@ export function App(): React.ReactElement {
       unsubscribeDepth();
       clearScheduledFrame();
       clearScheduledDepthFrame();
-      captureCanvasRef.current = null;
-      depthCaptureCanvasRef.current = null;
+      sharedFrameManagerRef.current?.dispose();
+      perfMonitorRef.current?.reset();
       latestDetectionResultRef.current = null;
       latestDepthMapRef.current = null;
       spatialProcessorRef.current?.reset();
@@ -235,6 +247,8 @@ export function App(): React.ReactElement {
       setSpatialResult(null);
       latestDetectionResultRef.current = null;
       latestDepthMapRef.current = null;
+      sharedFrameManagerRef.current?.reset();
+      perfMonitorRef.current?.reset();
       spatialProcessorRef.current?.reset();
       setFrameSize({ width: 0, height: 0 });
     }
@@ -295,44 +309,25 @@ export function App(): React.ReactElement {
         return;
       }
 
-      const videoEl = videoElRef.current;
-      if (
-        !videoEl ||
-        videoEl.readyState < 2 ||
-        videoEl.videoWidth <= 0 ||
-        videoEl.videoHeight <= 0
-      ) {
+      const frame = sharedFrameManagerRef.current?.captureFromVideo(videoElRef.current);
+      if (!frame) {
         scheduleNext();
         return;
       }
 
-      let captureCanvas = captureCanvasRef.current;
-      if (!captureCanvas) {
-        captureCanvas = document.createElement('canvas');
-        captureCanvasRef.current = captureCanvas;
-      }
-      if (captureCanvas.width !== videoEl.videoWidth) {
-        captureCanvas.width = videoEl.videoWidth;
-      }
-      if (captureCanvas.height !== videoEl.videoHeight) {
-        captureCanvas.height = videoEl.videoHeight;
-      }
-
-      const ctx = captureCanvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) {
-        scheduleNext();
-        return;
-      }
-
-      ctx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
+      perfMonitorRef.current?.recordFrameArrival(frame.timestampMs);
 
       try {
-        const result = await objectDetectionService.detectFrame(captureCanvas);
+        const result = await objectDetectionService.detectFrame(frame.canvas);
         if (!cancelled && result) {
+          const metrics = objectDetectionService.getMetrics();
+          perfMonitorRef.current?.recordObjectInference(metrics.lastInferenceMs, metrics.fps);
+          perfMonitorRef.current?.recordSpeechActivity(speechService.getSnapshot().queueLength);
+          setRuntimePerf(perfMonitorRef.current?.getSnapshot() ?? null);
           latestDetectionResultRef.current = result;
           setDetections(result.detections);
           setFrameSize({ width: result.frameWidth, height: result.frameHeight });
-          setDetectionMetrics(objectDetectionService.getMetrics());
+          setDetectionMetrics(metrics);
           if (latestDepthMapRef.current && spatialProcessorRef.current) {
             const spatial = spatialProcessorRef.current.process(result, latestDepthMapRef.current);
             if (spatial) {
@@ -394,41 +389,23 @@ export function App(): React.ReactElement {
       if (cancelled || cameraService.getSnapshot().state !== 'CAMERA_ACTIVE') {
         return;
       }
-      const videoEl = videoElRef.current;
-      if (
-        !videoEl ||
-        videoEl.readyState < 2 ||
-        videoEl.videoWidth <= 0 ||
-        videoEl.videoHeight <= 0
-      ) {
+      const frame = sharedFrameManagerRef.current?.captureFromVideo(videoElRef.current);
+      if (!frame) {
         scheduleNextDepth();
         return;
       }
-
-      let captureCanvas = depthCaptureCanvasRef.current;
-      if (!captureCanvas) {
-        captureCanvas = document.createElement('canvas');
-        depthCaptureCanvasRef.current = captureCanvas;
-      }
-      if (captureCanvas.width !== videoEl.videoWidth) captureCanvas.width = videoEl.videoWidth;
-      if (captureCanvas.height !== videoEl.videoHeight) captureCanvas.height = videoEl.videoHeight;
-
-      const ctx = captureCanvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) {
-        scheduleNextDepth();
-        return;
-      }
-
-      ctx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
 
       try {
-        const result = await depthModelService.inferFrame(captureCanvas);
+        const result = await depthModelService.inferFrame(frame.canvas);
         if (!cancelled && result) {
+          const dMetrics = depthModelService.getMetrics();
+          perfMonitorRef.current?.recordDepthInference(dMetrics.lastInferenceMs);
+          setRuntimePerf(perfMonitorRef.current?.getSnapshot() ?? null);
           latestDepthMapRef.current = result;
           setDepthMap(result);
-          setDepthSourceDataUrl(captureCanvas.toDataURL('image/jpeg', 0.6));
+          setDepthSourceDataUrl(frame.canvas.toDataURL('image/jpeg', 0.6));
           setDepthConfidence(estimateDepthConfidence(result, { nowMs: result.timestampMs }));
-          setDepthMetrics(depthModelService.getMetrics());
+          setDepthMetrics(dMetrics);
           if (latestDetectionResultRef.current && spatialProcessorRef.current) {
             const spatial = spatialProcessorRef.current.process(
               latestDetectionResultRef.current,
@@ -843,6 +820,8 @@ export function App(): React.ReactElement {
             onRemoveCalibrationSample={handleRemoveCalibrationSample}
             onClearCalibration={handleClearCalibration}
             onCalibrationProfileUpdated={handleCalibrationProfileUpdated}
+            runtimePerf={runtimePerf}
+            speechSnapshot={speechSnapshot}
           />
         )}
 
