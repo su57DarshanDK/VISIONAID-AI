@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "0.3.0",
+  "id": "yolox-tiny-road-hazard-6class",
+  "name": "YOLOX-Tiny Indian Road Hazard Detector",
+  "architecture": "YOLOX-Tiny",
+  "version": "0.0.0-untrained",
+  "validationStatus": "NOT_TRAINED_TEMPLATE",
+  "license": "Apache-2.0 (codebase); dataset image licences governed by data/road-hazards/manifests/source_registry.json",
+  "modelUrl": "/models/yolox_tiny_road_hazard.onnx",
+  "sha256": null,
+  "trainingProvenance": {
+    "trained": false,
+    "datasetManifestPath": "data/road-hazards/manifests/review_inventory.json",
+    "notes": "NOT_TRAINED_TEMPLATE. Do not deploy or enable warnings until a six-class model is genuinely trained, checksummed, and validated."
+  },
+  "runtime": "onnxruntime-web (wasm)",
+  "input": {
+    "name": "images",
+    "shape": [1, 3, 416, 416],
+    "dtype": "float32",
+    "colorOrder": "BGR",
+    "valueRange": [0, 255],
+    "letterboxPadValue": 114
+  },
+  "output": {
+    "name": "output",
+    "shape": [1, 3549, 11],
+    "dtype": "float32",
+    "strides": [8, 16, 32],
+    "classes": 6,
+    "classOrder": [
+      "POTHOLE",
+      "OPEN_DRAIN",
+      "UNCOVERED_MANHOLE",
+      "BROKEN_FOOTPATH",
+      "ROAD_DEBRIS",
+      "CONSTRUCTION_OBSTACLE"
+    ]
+  },
+  "thresholds": {
+    "confidenceThreshold": 0.45,
+    "iouThreshold": 0.45,
+    "maxDetections": 20
+  }
+}

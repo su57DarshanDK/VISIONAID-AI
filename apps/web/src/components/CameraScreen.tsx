@@ -24,6 +24,21 @@ import { DetectionControls } from './DetectionControls';
 import { DepthDebugPanel } from './DepthDebugPanel';
 import { SpatialDebugPanel } from './SpatialDebugPanel';
 import { CalibrationDebugPanel } from './CalibrationDebugPanel';
+import { HazardDebugPanel } from './HazardDebugPanel';
+import type { HazardDetectionResult, HazardEngineStatus } from '../services/hazards/hazardTypes';
+
+const DEFAULT_HAZARD_STATUS: HazardEngineStatus = {
+  state: 'IDLE',
+  availability: 'MODEL_NOT_TRAINED',
+  validationStatus: 'NOT_TRAINED_TEMPLATE',
+  lastError:
+    'Road hazard model is NOT_TRAINED_TEMPLATE; inference disabled until a trained model is provided.',
+  framesProcessed: 0,
+  framesDropped: 0,
+  staleResultsDropped: 0,
+  lastInferenceMs: 0,
+  fps: 0,
+};
 
 interface CameraScreenProps {
   readonly snapshot: CameraSnapshot;
@@ -47,6 +62,9 @@ interface CameraScreenProps {
   readonly cameraConfig: CameraConfiguration;
   readonly calibrationProfile: CalibrationProfile | null;
   readonly calibrationSamples: readonly CalibrationSample[];
+  readonly hazardStatus?: HazardEngineStatus;
+  readonly hazardResult?: HazardDetectionResult | null;
+  readonly hazardWarningsEnabled?: boolean;
   readonly onVideoElement: (videoEl: HTMLVideoElement | null) => void;
   readonly onStartCamera: () => void;
   readonly onStopCamera: () => void;
@@ -88,6 +106,9 @@ export function CameraScreen({
   cameraConfig,
   calibrationProfile,
   calibrationSamples,
+  hazardStatus = DEFAULT_HAZARD_STATUS,
+  hazardResult = null,
+  hazardWarningsEnabled = false,
   onVideoElement,
   onStartCamera,
   onStopCamera,
@@ -215,6 +236,15 @@ export function CameraScreen({
         onRemoveSample={onRemoveCalibrationSample}
         onClearAll={onClearCalibration}
         onProfileUpdated={onCalibrationProfileUpdated}
+      />
+
+      <HazardDebugPanel
+        status={hazardStatus}
+        result={hazardResult}
+        depthAvailable={depthMap !== null}
+        metricCalibrated={calibrationProfile !== null}
+        warningsEnabled={hazardWarningsEnabled}
+        highContrast={highContrast}
       />
     </section>
   );
