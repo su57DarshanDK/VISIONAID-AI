@@ -143,6 +143,14 @@ def download_file_resumable(
                         if progress_callback is not None:
                             progress_callback(total_written, total_expected)
 
+            if expected_size_bytes is not None and total_written < expected_size_bytes:
+                last_error = (
+                    f"Truncated stream: received {total_written} of {expected_size_bytes} bytes."
+                )
+                if attempt < max_retries:
+                    time.sleep(min(2**attempt, 8))
+                continue
+
             part_path.replace(destination)
             matches, sha, md5 = _matches_expected_hashes(destination, expected_sha256, expected_md5)
             if not matches:
