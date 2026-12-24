@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
+import io
 import shutil
 import time
 import urllib.error
@@ -217,3 +219,178 @@ def safe_extract_zip(zip_path: Path, destination_dir: Path) -> list[Path]:
                     shutil.copyfileobj(src, dst)
                 extracted.append(member_path)
     return extracted
+
+
+class HttpRangeFile(io.RawIOBase):
+    """
+    Seekable read-only file-like object backed by HTTP Range requests,
+    optionally serving a local `.part` prefix without re-downloading.
+    """
+
+    def __init__(
+        self,
+        url: str,
+        total_size: int,
+        *,
+        local_prefix_path: Path | None = None,
+        min_fetch_bytes: int = 256 * 1024,
+        timeout_sec: int = 30,
+        max_retries: int = 3,
+    ) -> None:
+        super().__init__()
+        self.url = url
+        self.total_size = total_size
+        self._pos = 0
+        self._min_fetch_bytes = min_fetch_bytes
+        self._timeout_sec = timeout_sec
+        self._max_retries = max_retries
+        self._local_file = (
+            local_prefix_path.open("rb")
+            if local_prefix_path is not None and local_prefix_path.exists()
+            else None
+        )
+        self._local_size = (
+            local_prefix_path.stat().st_size
+            if local_prefix_path is not None and local_prefix_path.exists()
+            else 0
+        )
+        self._cache_start = 0
+        self._cache_data = b""
+        self.bytes_fetched_remote = 0
+        self.bytes_served_local = 0
+        self.http_range_requests = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._pos
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        if whence == io.SEEK_SET:
+            target = offset
+        elif whence == io.SEEK_CUR:
+            target = self._pos + offset
+        elif whence == io.SEEK_END:
+            target = self.total_size + offset
+        else:
+            raise ValueError(f"Unsupported whence: {whence}")
+        if target < 0:
+            raise ValueError("Negative seek position")
+        self._pos = target
+        return self._pos
+
+    def _fetch_remote_range(self, start: int, end_inclusive: int) -> bytes:
+        last_err: Exception | None = None
+        for attempt in range(1, self._max_retries + 1):
+            req = urllib.request.Request(
+                self.url,
+                headers={
+                    "Range": f"bytes={start}-{end_inclusive}",
+                    "User-Agent": "VISIONAID-AI-Research/1.0",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=self._timeout_sec) as resp:
+                    if getattr(resp, "status", 200) != 206:
+                        raise IOError(f"Expected HTTP 206 Partial Content, got {resp.status}")
+                    chunk = resp.read()
+                    self.bytes_fetched_remote += len(chunk)
+                    self.http_range_requests += 1
+                    return chunk
+            except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+                last_err = exc
+                if attempt < self._max_retries:
+                    time.sleep(min(2**attempt, 8))
+        raise IOError(f"HTTP Range request failed for bytes={start}-{end_inclusive}: {last_err}")
+
+    def read(self, size: int = -1) -> bytes:
+        if self._pos >= self.total_size:
+            return b""
+        remaining = self.total_size - self._pos
+        to_read = remaining if size is None or size < 0 else min(size, remaining)
+        if to_read == 0:
+            return b""
+
+        # Serve from local .part prefix when completely inside local_size
+        if self._local_file is not None and self._pos < self._local_size:
+            local_avail = min(to_read, self._local_size - self._pos)
+            self._local_file.seek(self._pos)
+            data = self._local_file.read(local_avail)
+            self._pos += len(data)
+            self.bytes_served_local += len(data)
+            if len(data) == to_read:
+                return data
+            return data + self.read(to_read - len(data))
+
+        # Serve from single-window remote cache if covered
+        cache_end = self._cache_start + len(self._cache_data)
+        if self._pos >= self._cache_start and (self._pos + to_read) <= cache_end:
+            rel_start = self._pos - self._cache_start
+            out = self._cache_data[rel_start : rel_start + to_read]
+            self._pos += len(out)
+            return out
+
+        fetch_len = max(to_read, self._min_fetch_bytes)
+        end_inclusive = min(self.total_size - 1, self._pos + fetch_len - 1)
+        fetched = self._fetch_remote_range(self._pos, end_inclusive)
+        self._cache_start = self._pos
+        self._cache_data = fetched
+        out = fetched[:to_read]
+        self._pos += len(out)
+        return out
+
+    def readinto(self, b: bytearray | memoryview) -> int:  # type: ignore[override]
+        data = self.read(len(b))
+        n = len(data)
+        b[:n] = data
+        return n
+
+    def close(self) -> None:
+        if self._local_file is not None:
+            self._local_file.close()
+            self._local_file = None
+        super().close()
+
+
+def selective_extract_remote_zip(
+    url: str,
+    total_size: int,
+    member_names: list[str],
+    destination_dir: Path,
+    *,
+    local_prefix_path: Path | None = None,
+) -> dict[str, object]:
+    """
+    Selectively extract specific members from a remote ZIP/ZIP64 archive via HTTP Range
+    without downloading the full archive. Verifies CRC-32 via zipfile.ZipFile.
+    """
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    dest_resolved = destination_dir.resolve()
+    extracted_paths: list[str] = []
+
+    with HttpRangeFile(url, total_size, local_prefix_path=local_prefix_path) as rf:
+        with zipfile.ZipFile(rf, "r") as zf:
+            for name in member_names:
+                member_path = (dest_resolved / name).resolve()
+                if not member_path.is_relative_to(dest_resolved):
+                    raise ValueError(f"Unsafe archive member path blocked: {name}")
+                info = zf.getinfo(name)
+                if member_path.exists() and member_path.stat().st_size == info.file_size:
+                    extracted_paths.append(member_path.as_posix())
+                    continue
+                member_path.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(name, "r") as src, member_path.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                extracted_paths.append(member_path.as_posix())
+
+        return {
+            "extractedCount": len(extracted_paths),
+            "extractedPaths": extracted_paths,
+            "bytesFetchedRemote": rf.bytes_fetched_remote,
+            "bytesServedLocal": rf.bytes_served_local,
+            "httpRangeRequests": rf.http_range_requests,
+        }

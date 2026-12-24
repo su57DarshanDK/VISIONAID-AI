@@ -10,12 +10,14 @@ import numpy as np
 import pytest
 
 from road_hazard_dataset.acquisition import (
+    HttpRangeFile,
     check_sufficient_disk_space,
     safe_extract_zip,
 )
 from road_hazard_dataset.importers import (
     convert_footpath_mask_to_yolo_boxes,
     parse_rdd2022_voc_xml,
+    stage_zeno_footpath_dataset,
 )
 
 
@@ -73,3 +75,26 @@ def test_footpath_mask_conversion_to_broken_footpath_bbox_and_empty_mask(tmp_pat
     empty_lines, empty_status = convert_footpath_mask_to_yolo_boxes(empty_path)
     assert empty_lines == []
     assert empty_status == "empty_negative_mask"
+
+
+def test_http_range_file_serves_local_prefix_and_stage_ignores_segmentation_root_name(
+    tmp_path: Path,
+) -> None:
+    archive = tmp_path / "sample.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("Final Indian Footpath Damage Segmentation Dataset1/Test/001.jpg", b"jpgbytes")
+        zf.writestr("Final Indian Footpath Damage Segmentation Dataset1/Test/001.png", b"pngbytes")
+
+    total = archive.stat().st_size
+    with HttpRangeFile("https://example.invalid/sample.zip", total, local_prefix_path=archive) as rf:
+        with zipfile.ZipFile(rf, "r") as zf:
+            assert zf.read("Final Indian Footpath Damage Segmentation Dataset1/Test/001.jpg") == b"jpgbytes"
+        assert rf.bytes_fetched_remote == 0
+        assert rf.bytes_served_local > 0
+
+    extracted = tmp_path / "extracted"
+    safe_extract_zip(archive, extracted)
+    staged = stage_zeno_footpath_dataset(extracted, tmp_path / "raw_target")
+    assert staged["candidatePhotos"] == 1
+    assert staged["candidateMasks"] == 1
+    assert staged["matchedPhotoMaskPairs"] == 1

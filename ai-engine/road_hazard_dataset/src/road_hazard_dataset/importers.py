@@ -154,15 +154,16 @@ def stage_zeno_footpath_dataset(
 
     image_files: list[Path] = []
     mask_by_stem: dict[str, Path] = {}
+    jpg_stems = {p.stem for p in all_images if p.suffix.lower() in (".jpg", ".jpeg")}
 
     for p in all_images:
-        lower_parts = [part.lower() for part in p.parts]
-        is_mask = any(
-            token in part
-            for part in lower_parts
-            for token in ("mask", "label", "groundtruth", "ground_truth", "gt", "seg", "annot")
+        rel_lower_parts = [part.lower() for part in p.relative_to(extracted_dir).parts[:-1]]
+        is_mask_dir = any(
+            part in ("mask", "masks", "label", "labels", "groundtruth", "ground_truth", "gt")
+            for part in rel_lower_parts
         )
-        if is_mask:
+        is_paired_png_mask = p.suffix.lower() == ".png" and p.stem in jpg_stems
+        if is_mask_dir or is_paired_png_mask:
             mask_by_stem[p.stem] = p
             shutil.copy2(p, masks_archive_dir / f"{p.stem}{p.suffix.lower()}")
         else:
