@@ -1,43 +1,29 @@
-# Public Indian Road Dataset Acquisition & Import — VISIONAID AI (Phase 5.2.2)
+# Public Indian Road Dataset Acquisition & Import — VISIONAID AI (Phase 5.2.3)
 
-> **Purpose:** Document verified source access, license checks, resumable download tooling, and honest import status for the three Phase 5.2.2 candidate datasets.
-
----
-
-## 1. Verified Source & Access Matrix
-
-| Dataset                                        | Official Source                                                                                                                                                             | Verified License                                                              | Access / Download Status                                                                                                                                                                 | Action                                                                                                            |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **RDD2022 (India)**                            | https://figshare.com/articles/dataset/RDD2022_-_The_multi-national_Road_Damage_Dataset_released_through_CRDDC_2022/21431547 · https://github.com/sekilab/RoadDamageDetector | GitHub repo `LICENSE` is **MIT** (code); Figshare API reports `license: None` | Direct S3 `RDD2022_India.zip` returned **`HTTP 403 Forbidden`**; full 13.26 GB multi-country Figshare archive excluded by Phase 5.2.2 rule                                               | Importer implemented (`D40 -> 0 pothole` only, cracks never mapped); dataset remains `approvedForTraining: false` |
-| **Indian Footpath Damage (Zenodo `15414238`)** | https://zenodo.org/records/15414238 · https://doi.org/10.5281/zenodo.15414238                                                                                               | **CC BY 4.0** (verified via Zenodo API & `LICENSE.txt`)                       | Metadata, `LICENSE.txt`, `.md`, and `.csv` downloaded & MD5-verified; `4,504,525,071` B zip (`md5:edafaba9d33ba8d9c3e989a33e0affb4`) uses resumable download (`acquire-zenodo-footpath`) | Mask-to-bbox converter implemented (`3 broken_footpath`), original masks preserved                                |
-| **BharatPotHole (`iWatchRoad`)**               | https://www.kaggle.com/datasets/surbhisaswatimohanty/bharatpothole · https://github.com/smlab-niser/iWatchRoad                                                              | GitHub API reports `Other / NOASSERTION`; Kaggle `CC BY-NC-SA 4.0` unverified | **Blocked:** Kaggle authentication (`kaggle.json` / env vars) not configured on host                                                                                                     | Not downloaded; auth never bypassed                                                                               |
+> **Purpose:** Document verified source investigation, license verification, HTTP Range ZIP64 selective extraction, and honest six-class dataset status.
 
 ---
 
-## 2. Resumable Download & Import Commands
+## 1. Source Investigation & Licensing Matrix
 
-1. **Resume / Complete Zenodo `15414238` Download & Extract:**
-
-   ```powershell
-   $env:PYTHONPATH = "ai-engine/road_hazard_dataset/src"
-   .\.venv\Scripts\python.exe -m road_hazard_dataset.cli acquire-zenodo-footpath
-   ```
-
-2. **Ingest, Privacy-Scan, Split, Report & Export:**
-
-   ```powershell
-   .\.venv\Scripts\python.exe -m road_hazard_dataset.cli ingest
-   .\.venv\Scripts\python.exe -m road_hazard_dataset.cli privacy-scan --anonymize
-   .\.venv\Scripts\python.exe -m road_hazard_dataset.cli validate-annotations
-   .\.venv\Scripts\python.exe -m road_hazard_dataset.cli split --seed 42
-   .\.venv\Scripts\python.exe -m road_hazard_dataset.cli report
-   .\.venv\Scripts\python.exe -m road_hazard_dataset.cli export-yolox
-   ```
+| Dataset                                                | Official Source                                                                                                                                                             | Verified License                                                                                     | Size / Range Support                                                               | Annotation Format                                                    | Status                                                                                                                                                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Indian Footpath Damage (Zenodo `15414238`)**         | https://zenodo.org/records/15414238                                                                                                                                         | **CC BY 4.0** (Zenodo API + `LICENSE.txt`)                                                           | `4,504,525,071` B (`HTTP 206` ZIP64 supported)                                     | PNG segmentation masks (`583` pairs)                                 | **Approved & Imported Pilot:** `40` pairs extracted → **`39` valid images**, **`48` `broken_footpath` boxes**                                                 |
+| **RDD2022 (`India.zip` via Figshare `21431547`)**      | https://figshare.com/articles/dataset/RDD2022_-_The_multi-national_Road_Damage_Dataset_released_through_CRDDC_2022/21431547 · https://github.com/sekilab/RoadDamageDetector | Repo `MIT` (code); CRDDC papers cite `CC BY-SA 4.0`; Figshare API `license=None`                     | `13.26 GB` outer / `526,709,145` B inner `ZIP_STORED` (`HTTP 206` ZIP64 supported) | Pascal VOC XML (`7,706` train + `1,959` test = `9,665` India images) | **Staged Pilot Only:** `50` `India/train` `D40` pairs (`110` `pothole` boxes, `53.9 MB` fetched); held in `staging/` pending image-level license confirmation |
+| **IRDID (`ahs695`)**                                   | https://github.com/ahs695/Indian-Road-Damage-Infrastructure-Dataset                                                                                                         | Repo `CC BY 4.0`, **but** `metadata/dataset_metadata.csv` cites **The Tribune / The Economic Times** | `15.5 MB` repo (`1,200` images)                                                    | `labels.csv` image-level classification **only** (no bboxes)         | **Rejected (`approvedForTraining: false`):** third-party news copyright + no bounding boxes                                                                   |
+| **Mendeley Road & Traffic Obstacles (`jr3yv3wfhx/1`)** | https://data.mendeley.com/datasets/jr3yv3wfhx/1                                                                                                                             | **CC BY 4.0** (Mendeley public API)                                                                  | `Road Obstacle.zip` `305,154,260` B (`HTTP 206` supported)                         | `1,350` JPGs — **no bounding-box annotations**                       | **Deferred (`approvedForTraining: false`):** requires visual triage (`road_debris` vs `construction_obstacle`) and manual boxing                              |
+| **BharatPotHole (`iWatchRoad`)**                       | https://www.kaggle.com/datasets/surbhisaswatimohanty/bharatpothole                                                                                                          | GitHub `NOASSERTION`; Kaggle `CC BY-NC-SA 4.0` unverified                                            | Kaggle auth required                                                               | YOLO (reported)                                                      | **Blocked:** no Kaggle credentials configured                                                                                                                 |
+| **Drainage Dataset (Chennai, Zenodo `14289877`)**      | https://doi.org/10.5281/zenodo.14289877                                                                                                                                     | **CC BY 4.0** (Zenodo)                                                                               | Needs archive inspection                                                           | Needs inspection                                                     | **Pending:** `open_drain` candidate for next batch                                                                                                            |
 
 ---
 
-## 3. Mapping & Quality Rules
+## 2. Current Six-Class Coverage (Training-Approved Only)
 
-- **RDD2022:** Map **only `D40` → `0 pothole`**. Never map longitudinal/transverse/alligator cracks (`D00`, `D10`, `D20`) to potholes.
-- **Zenodo `15414238`:** Preserve original segmentation masks in `raw/indian_footpath_zenodo_15414238/_original_masks/`. Convert only valid non-degenerate foreground components to `3 broken_footpath` boxes. Never map sidewalk damage to `uncovered_manhole`.
-- **Privacy:** All `processed/` copies strip EXIF/GPS metadata; manual face & license-plate review remains mandatory.
+| Class ID | Class Name              | Training-Approved Images | Training-Approved Boxes | Staged (Pending License)                  |
+| -------- | ----------------------- | ------------------------ | ----------------------- | ----------------------------------------- |
+| `0`      | `pothole`               | `0`                      | `0`                     | `50` images / `110` boxes (RDD2022 `D40`) |
+| `1`      | `open_drain`            | `0`                      | `0`                     | `0`                                       |
+| `2`      | `uncovered_manhole`     | `0`                      | `0`                     | `0`                                       |
+| `3`      | `broken_footpath`       | **`39`**                 | **`48`**                | `0`                                       |
+| `4`      | `road_debris`           | `0`                      | `0`                     | `0`                                       |
+| `5`      | `construction_obstacle` | `0`                      | `0`                     | `0`                                       |

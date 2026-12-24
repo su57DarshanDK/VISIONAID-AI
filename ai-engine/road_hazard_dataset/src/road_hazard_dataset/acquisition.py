@@ -232,6 +232,7 @@ class HttpRangeFile(io.RawIOBase):
         url: str,
         total_size: int,
         *,
+        base_offset: int = 0,
         local_prefix_path: Path | None = None,
         min_fetch_bytes: int = 256 * 1024,
         timeout_sec: int = 30,
@@ -240,6 +241,7 @@ class HttpRangeFile(io.RawIOBase):
         super().__init__()
         self.url = url
         self.total_size = total_size
+        self.base_offset = base_offset
         self._pos = 0
         self._min_fetch_bytes = min_fetch_bytes
         self._timeout_sec = timeout_sec
@@ -284,12 +286,14 @@ class HttpRangeFile(io.RawIOBase):
         return self._pos
 
     def _fetch_remote_range(self, start: int, end_inclusive: int) -> bytes:
+        remote_start = self.base_offset + start
+        remote_end = self.base_offset + end_inclusive
         last_err: Exception | None = None
         for attempt in range(1, self._max_retries + 1):
             req = urllib.request.Request(
                 self.url,
                 headers={
-                    "Range": f"bytes={start}-{end_inclusive}",
+                    "Range": f"bytes={remote_start}-{remote_end}",
                     "User-Agent": "VISIONAID-AI-Research/1.0",
                 },
             )

@@ -98,3 +98,30 @@ def test_http_range_file_serves_local_prefix_and_stage_ignores_segmentation_root
     assert staged["candidatePhotos"] == 1
     assert staged["candidateMasks"] == 1
     assert staged["matchedPhotoMaskPairs"] == 1
+
+
+def test_http_range_file_base_offset_reads_nested_zip_stored(tmp_path: Path) -> None:
+    inner = tmp_path / "inner.zip"
+    with zipfile.ZipFile(inner, "w") as zf:
+        zf.writestr("India/train/001.xml", "<annotation/>")
+
+    outer = tmp_path / "outer.zip"
+    with zipfile.ZipFile(outer, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.write(inner, arcname="RDD2022/India.zip")
+
+    with zipfile.ZipFile(outer, "r") as ozf:
+        info = ozf.getinfo("RDD2022/India.zip")
+        import struct
+
+        with outer.open("rb") as f:
+            f.seek(info.header_offset)
+            hdr = f.read(30)
+            _, _, _, _, _, _, _, _, _, fn_len, ex_len = struct.unpack("<IHHHHHIIIHH", hdr)
+            base_offset = info.header_offset + 30 + fn_len + ex_len
+
+    # Use local_prefix_path=None by monkeypatching _fetch_remote_range to read from outer
+    with HttpRangeFile("https://example.invalid/outer.zip", info.file_size, base_offset=base_offset) as rf:
+        outer_bytes = outer.read_bytes()
+        rf._fetch_remote_range = lambda s, e: outer_bytes[rf.base_offset + s : rf.base_offset + e + 1]  # type: ignore[method-assign]
+        with zipfile.ZipFile(rf, "r") as izf:
+            assert izf.read("India/train/001.xml") == b"<annotation/>"
