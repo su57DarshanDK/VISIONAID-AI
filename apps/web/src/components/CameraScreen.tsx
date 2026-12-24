@@ -25,6 +25,7 @@ import { DepthDebugPanel } from './DepthDebugPanel';
 import { SpatialDebugPanel } from './SpatialDebugPanel';
 import { CalibrationDebugPanel } from './CalibrationDebugPanel';
 import { HazardDebugPanel } from './HazardDebugPanel';
+import { PhysicalValidationPanel } from './PhysicalValidationPanel';
 import type { HazardDetectionResult, HazardEngineStatus } from '../services/hazards/hazardTypes';
 import type { RuntimePerformanceSnapshot } from '../services/runtime/runtimePerformanceMonitor';
 import type { SpeechStatusSnapshot } from '../services/speech/speechTypes';
@@ -256,6 +257,14 @@ export function CameraScreen({
         depthState={depthState}
         speechSnapshot={speechSnapshot}
         runtimePerf={runtimePerf}
+      />
+
+      <PhysicalValidationPanel
+        cameraState={snapshot.state}
+        detectionState={detectionState}
+        depthState={depthState}
+        runtimePerf={runtimePerf}
+        highContrast={highContrast}
       />
     </section>
   );
