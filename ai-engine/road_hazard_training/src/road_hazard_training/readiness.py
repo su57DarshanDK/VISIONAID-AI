@@ -25,6 +25,10 @@ class DatasetReadinessReport:
     total_accepted_images: int
     total_rejected_images: int
     images_passing_privacy_review: int
+    images_actually_reviewed: int
+    images_pending_review: int
+    images_requiring_redaction: int
+    images_with_corrected_annotations: int
     images_with_valid_annotations: int
     images_with_approved_empty_negatives: int
     hard_negative_count: int
@@ -82,6 +86,10 @@ def evaluate_dataset_readiness(data_root: Path) -> DatasetReadinessReport:
             total_accepted_images=0,
             total_rejected_images=0,
             images_passing_privacy_review=0,
+            images_actually_reviewed=0,
+            images_pending_review=0,
+            images_requiring_redaction=0,
+            images_with_corrected_annotations=0,
             images_with_valid_annotations=0,
             images_with_approved_empty_negatives=0,
             hard_negative_count=0,
@@ -127,16 +135,41 @@ def evaluate_dataset_readiness(data_root: Path) -> DatasetReadinessReport:
     valid_annotated_imgs = int(ann_comp.get("annotatedWithBoxes", 0))
 
     privacy_cleared_count = 0
+    actually_reviewed_count = 0
+    requiring_redaction_count = 0
     approved_empty_negs = 0
     approved_hard_negs = hard_negatives
     if reviews_path.exists():
         rev_data = json.loads(reviews_path.read_text(encoding="utf-8"))
         for dec in rev_data.get("decisions", []):
-            if dec.get("privacy_review_status") in ("cleared_no_pii", "cleared_anonymized"):
+            priv_status = dec.get("privacy_review_status")
+            ann_status = dec.get("annotation_review_status")
+            if priv_status in ("cleared", "cleared_no_pii", "cleared_anonymized"):
                 privacy_cleared_count += 1
-            if dec.get("is_hard_negative") and dec.get("annotation_review_status") == "approved":
+            if priv_status == "requires_redaction":
+                requiring_redaction_count += 1
+            if ann_status in ("reviewed", "approved", "ambiguous_ignore", "rejected"):
+                actually_reviewed_count += 1
+            if dec.get("is_hard_negative") and ann_status == "approved":
                 approved_hard_negs += 1
                 approved_empty_negs += 1
+
+    pending_review_count = max(0, accepted_images - actually_reviewed_count)
+    corrected_ids: set[str] = set()
+    audit_log_path = data_root / "annotations" / "_audit_log.jsonl"
+    if audit_log_path.exists():
+        for line in audit_log_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+                img_key = entry.get("imageId") or entry.get("image_id")
+                if img_key:
+                    corrected_ids.add(str(img_key))
+            except json.JSONDecodeError:
+                continue
+    corrected_annotations_count = len(corrected_ids)
 
     objects_per_class = {
         cls: int(quality.get("annotatedObjectsPerClass", {}).get(cls, 0))
@@ -222,6 +255,10 @@ def evaluate_dataset_readiness(data_root: Path) -> DatasetReadinessReport:
         total_accepted_images=accepted_images,
         total_rejected_images=rejected_images,
         images_passing_privacy_review=privacy_cleared_count,
+        images_actually_reviewed=actually_reviewed_count,
+        images_pending_review=pending_review_count,
+        images_requiring_redaction=requiring_redaction_count,
+        images_with_corrected_annotations=corrected_annotations_count,
         images_with_valid_annotations=valid_annotated_imgs,
         images_with_approved_empty_negatives=approved_empty_negs,
         hard_negative_count=approved_hard_negs,

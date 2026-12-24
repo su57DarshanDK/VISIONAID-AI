@@ -40,6 +40,10 @@ def test_real_dataset_readiness_excludes_unapproved_and_blocks_six_class_trainin
     assert report.ready_for_six_class_training is False
     assert report.ready_for_pipeline_smoke_test is True
     assert report.manual_privacy_review_required is True
+    assert report.images_actually_reviewed == 0
+    assert report.images_pending_review == 39
+    assert report.images_requiring_redaction == 0
+    assert report.images_with_corrected_annotations == 0
     assert len(report.missing_classes) == 5
 
 

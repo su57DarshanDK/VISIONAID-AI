@@ -1,4 +1,4 @@
-"""Manual annotation review, hard-negative curation, privacy decisions, and safe YOLO saving."""
+"""Manual annotation review, hard-negative curation, privacy decisions, and resumable progress."""
 
 from __future__ import annotations
 
@@ -13,11 +13,23 @@ from .annotations import parse_and_validate_yolo_label
 from .constants import HARD_NEGATIVE_CATEGORIES, HAZARD_CLASSES
 
 ALLOWED_ANNOTATION_REVIEW_STATUSES: frozenset[str] = frozenset(
-    {"pending", "approved", "ambiguous_ignore", "rejected"}
+    {"pending", "reviewed", "approved", "ambiguous_ignore", "rejected"}
 )
 
 ALLOWED_PRIVACY_REVIEW_STATUSES: frozenset[str] = frozenset(
-    {"pending", "cleared_no_pii", "cleared_anonymized", "pii_flagged_hold"}
+    {
+        "pending",
+        "cleared",
+        "requires_redaction",
+        "rejected",
+        "cleared_no_pii",
+        "cleared_anonymized",
+        "pii_flagged_hold",
+    }
+)
+
+PRIVACY_CLEARED_STATUSES: frozenset[str] = frozenset(
+    {"cleared", "cleared_no_pii", "cleared_anonymized"}
 )
 
 
@@ -28,6 +40,8 @@ class ImageReviewDecision:
     privacy_review_status: str = "pending"
     is_hard_negative: bool = False
     hard_negative_category: str | None = None
+    hard_negative_reason: str = ""
+    redacted_copy_path: str | None = None
     reviewer_note: str = ""
     updated_at_utc: str = ""
 
@@ -51,12 +65,21 @@ def save_review_decision(
     privacy_review_status: str,
     is_hard_negative: bool = False,
     hard_negative_category: str | None = None,
+    hard_negative_reason: str = "",
+    redacted_copy_path: str | None = None,
     reviewer_note: str = "",
+    progress_path: Path | None = None,
 ) -> ImageReviewDecision:
     if annotation_review_status not in ALLOWED_ANNOTATION_REVIEW_STATUSES:
         raise ValueError(f"Invalid annotation_review_status: {annotation_review_status}")
     if privacy_review_status not in ALLOWED_PRIVACY_REVIEW_STATUSES:
         raise ValueError(f"Invalid privacy_review_status: {privacy_review_status}")
+    if privacy_review_status == "requires_redaction" and annotation_review_status == "approved":
+        if not redacted_copy_path:
+            raise ValueError(
+                "Cannot approve an image requiring redaction before a redacted copy is created."
+            )
+
     if is_hard_negative:
         if hard_negative_category not in HARD_NEGATIVE_CATEGORIES:
             raise ValueError(
@@ -64,27 +87,72 @@ def save_review_decision(
             )
     else:
         hard_negative_category = None
+        hard_negative_reason = ""
 
     decisions = load_review_decisions(decisions_path)
+    now_utc = datetime.now(timezone.utc).isoformat()
     updated = ImageReviewDecision(
         image_id=image_id,
         annotation_review_status=annotation_review_status,
         privacy_review_status=privacy_review_status,
         is_hard_negative=is_hard_negative,
         hard_negative_category=hard_negative_category,
+        hard_negative_reason=hard_negative_reason.strip(),
+        redacted_copy_path=redacted_copy_path,
         reviewer_note=reviewer_note.strip(),
-        updated_at_utc=datetime.now(timezone.utc).isoformat(),
+        updated_at_utc=now_utc,
     )
     decisions[image_id] = updated
 
     decisions_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "schemaVersion": "1.0.0",
-        "totalReviewed": len(decisions),
+        "schemaVersion": "1.1.0",
+        "totalReviewed": sum(
+            1 for d in decisions.values() if d.annotation_review_status != "pending"
+        ),
         "decisions": [asdict(decisions[k]) for k in sorted(decisions.keys())],
     }
     decisions_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    if progress_path is not None and annotation_review_status != "pending":
+        record_review_progress(
+            progress_path,
+            last_reviewed_image_id=image_id,
+            last_opened_image_id=image_id,
+        )
+
     return updated
+
+
+def load_review_progress(progress_path: Path) -> dict[str, Any]:
+    if not progress_path.exists():
+        return {
+            "schemaVersion": "1.0.0",
+            "lastReviewedImageId": None,
+            "lastOpenedImageId": None,
+            "updatedAtUtc": None,
+        }
+    return json.loads(progress_path.read_text(encoding="utf-8"))
+
+
+def record_review_progress(
+    progress_path: Path,
+    *,
+    last_opened_image_id: str | None = None,
+    last_reviewed_image_id: str | None = None,
+) -> dict[str, Any]:
+    """
+    Persist resume cursor without marking an image reviewed merely because it was opened.
+    """
+    current = load_review_progress(progress_path)
+    if last_opened_image_id is not None:
+        current["lastOpenedImageId"] = last_opened_image_id
+    if last_reviewed_image_id is not None:
+        current["lastReviewedImageId"] = last_reviewed_image_id
+    current["updatedAtUtc"] = datetime.now(timezone.utc).isoformat()
+    progress_path.parent.mkdir(parents=True, exist_ok=True)
+    progress_path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
+    return current
 
 
 def save_yolo_annotations_safe(
@@ -114,7 +182,6 @@ def save_yolo_annotations_safe(
             return False, [f"Unknown class_id: {cid}"]
         lines.append(f"{cid} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
 
-    # Validate via temporary sibling file before touching target
     tmp_path = annotations_dir / f".{image_id}.tmp.txt"
     tmp_path.write_text(("\n".join(lines) + "\n") if lines else "", encoding="utf-8")
     validation = parse_and_validate_yolo_label(image_id, tmp_path)

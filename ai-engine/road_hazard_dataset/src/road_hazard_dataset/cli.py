@@ -13,6 +13,7 @@ from .annotator_server import start_annotator_server
 from .audit import run_dataset_audit, save_dataset_audit_report
 from .collection import create_collection_session_scaffold
 from .constants import DATASET_SUBDIRS, DEFAULT_RANDOM_SEED
+from .curation import build_review_inventory, compute_curation_dashboard
 from .importers import stage_zeno_footpath_dataset
 from .ingestion import IngestedImageRecord, ingest_raw_directory, save_ingestion_manifest
 from .privacy import run_privacy_review, save_privacy_report
@@ -73,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("report", help="Generate dataset balance & quality report")
     sub.add_parser("audit", help="Run comprehensive non-destructive dataset audit")
+    sub.add_parser("build-inventory", help="Build PII-free review_inventory.json for accepted images")
+    sub.add_parser("curation-dashboard", help="Print live Phase 5.6 curation & review progress summary")
     p_ui = sub.add_parser("annotate-ui", help="Start local dev-only annotation & review UI")
     p_ui.add_argument("--port", type=int, default=8765)
     sub.add_parser("export-yolox", help="Export YOLOX training config and split lists")
@@ -191,6 +194,23 @@ def main(argv: list[str] | None = None) -> int:
             root / "reports" / "dataset_audit_report.md",
         )
         print(json.dumps(audit_rep, indent=2))
+        return 0
+
+    if args.command == "build-inventory":
+        inv = build_review_inventory(root, save=True)
+        print(
+            json.dumps(
+                {
+                    "inventoryCount": len(inv),
+                    "inventoryPath": str(root / "manifests" / "review_inventory.json"),
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.command == "curation-dashboard":
+        print(json.dumps(compute_curation_dashboard(root), indent=2))
         return 0
 
     if args.command == "annotate-ui":
