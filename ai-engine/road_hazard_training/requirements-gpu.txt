@@ -1,0 +1,8 @@
+# Verified Windows 11 + Python 3.12 + RTX 4060 CUDA 12.6 training environment
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.1+cu126
+torchvision==0.29.1+cu126
+pillow==13.0.0
+pyyaml==6.0.5
+numpy==2.5.5
+pytest==9.2.0

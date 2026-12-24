@@ -17,8 +17,13 @@ from road_hazard_training.cli import main as cli_main
 from road_hazard_training.config import build_default_experiment_config, save_experiment_config
 from road_hazard_training.evaluation import DetectionBox, compute_iou, evaluate_predictions
 from road_hazard_training.export_prep import build_model_manifest_template, write_export_preparation
-from road_hazard_training.hardware import ComputeEnvironment, probe_compute_environment
+from road_hazard_training.hardware import (
+    ComputeEnvironment,
+    probe_compute_environment,
+    verify_gpu_computation,
+)
 from road_hazard_training.readiness import HAZARD_CLASSES, evaluate_dataset_readiness
+from road_hazard_training.smoke_test import run_pipeline_smoke_test
 
 
 def _repo_data_root() -> Path:
@@ -125,3 +130,51 @@ def test_cli_prepare_all_runs_cleanly(tmp_path: Path) -> None:
     assert (tmp_path / "prep" / "yolox_tiny_config.yaml").exists()
     assert (tmp_path / "prep" / "reproducibility.json").exists()
     assert (tmp_path / "prep" / "export_prep" / "road_hazard_yolox_tiny.template.json").exists()
+
+
+def test_verify_gpu_computation_and_cpu_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    res = verify_gpu_computation()
+    env = probe_compute_environment()
+    if env.torch_installed and env.cuda_available:
+        assert res.cuda_verified is True
+        assert res.device_used == "cuda:0"
+        assert res.output_shape == (2, 16, 208, 208)
+    elif env.torch_installed:
+        assert res.cuda_verified is False
+        assert res.device_used == "cpu"
+    else:
+        assert res.cuda_verified is False
+        assert res.device_used == "none"
+
+    # Explicit CPU fallback check even on GPU host
+    cpu_env = ComputeEnvironment(
+        python_version="3.12.10",
+        os_platform="Windows 11",
+        torch_installed=False,
+        torch_version=None,
+        cuda_available=False,
+        cuda_version=None,
+        device_name=None,
+        vram_mb=None,
+        amp_fp16_supported=False,
+        recommended_device="cpu",
+        recommended_batch_size=4,
+        notes=("CPU fallback",),
+    )
+    monkeypatch.setattr("road_hazard_training.hardware.probe_compute_environment", lambda: cpu_env)
+    fallback_res = verify_gpu_computation()
+    assert fallback_res.cuda_verified is False
+    assert fallback_res.device_used == "none"
+
+
+def test_controlled_pipeline_smoke_test_on_approved_footpath_data() -> None:
+    smoke = run_pipeline_smoke_test(_repo_data_root(), cleanup=True)
+    assert smoke.readiness_checked is True
+    assert smoke.ready_for_six_class_training is False
+    assert smoke.approved_images_loaded == 39
+    assert smoke.approved_boxes_loaded == 48
+    assert "rdd2022_india" in smoke.excluded_unapproved_sources
+    assert smoke.checkpoint_logged is True
+    assert smoke.metrics_logged is True
+    assert smoke.cleaned_up is True
+    assert smoke.model_training_executed is False

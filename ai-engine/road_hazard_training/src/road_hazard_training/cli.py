@@ -10,8 +10,9 @@ from pathlib import Path
 from .checkpoints import write_reproducibility_metadata
 from .config import build_default_experiment_config, save_experiment_config
 from .export_prep import write_export_preparation
-from .hardware import probe_compute_environment
+from .hardware import probe_compute_environment, verify_gpu_computation
 from .readiness import evaluate_dataset_readiness, save_readiness_report
+from .smoke_test import run_pipeline_smoke_test
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +26,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("readiness", help="Audit dataset readiness and enforce training gates")
     sub.add_parser("probe-gpu", help="Inspect PyTorch, CUDA, VRAM, and CPU fallback")
+    sub.add_parser("verify-gpu", help="Execute actual CUDA/CPU tensor verification")
+    sub.add_parser("smoke-test", help="Run controlled pipeline smoke test on approved data")
     sub.add_parser("prepare-all", help="Generate readiness report, training config, reproducibility, and export template")
 
     args = parser.parse_args(argv)
@@ -37,6 +40,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "probe-gpu":
         env = probe_compute_environment()
         print(json.dumps(asdict(env), indent=2))
+        return 0
+
+    if args.command == "verify-gpu":
+        res = verify_gpu_computation()
+        print(json.dumps(asdict(res), indent=2))
+        return 0
+
+    if args.command == "smoke-test":
+        smoke = run_pipeline_smoke_test(args.data_root, cleanup=True)
+        print(json.dumps(asdict(smoke), indent=2))
         return 0
 
     if args.command == "prepare-all":

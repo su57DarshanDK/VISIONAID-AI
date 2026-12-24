@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -92,4 +93,64 @@ def probe_compute_environment() -> ComputeEnvironment:
         recommended_device="cuda:0",
         recommended_batch_size=batch_size,
         notes=tuple(notes),
+    )
+
+
+@dataclass(frozen=True)
+class GpuVerificationResult:
+    device_used: str
+    cuda_verified: bool
+    amp_fp16_used: bool
+    output_shape: tuple[int, ...]
+    mean_value: float
+    elapsed_ms: float
+    note: str
+
+
+def verify_gpu_computation() -> GpuVerificationResult:
+    """
+    Execute an actual tensor computation (416x416 Conv2d + synchronization) on CUDA
+    when available, or fall back cleanly to CPU without falsely claiming GPU execution.
+    """
+    env = probe_compute_environment()
+    if not env.torch_installed:
+        return GpuVerificationResult(
+            device_used="none",
+            cuda_verified=False,
+            amp_fp16_used=False,
+            output_shape=(),
+            mean_value=0.0,
+            elapsed_ms=0.0,
+            note="PyTorch is not installed; no tensor computation executed.",
+        )
+
+    import torch  # type: ignore[import-not-found]
+
+    device = "cuda:0" if env.cuda_available else "cpu"
+    t0 = time.perf_counter()
+    x = torch.randn((2, 3, 416, 416), device=device, dtype=torch.float32)
+    conv = torch.nn.Conv2d(3, 16, kernel_size=3, stride=2, padding=1).to(device)
+
+    if env.cuda_available:
+        with torch.amp.autocast("cuda", dtype=torch.float16):
+            y = conv(x)
+            mean_val = float(y.mean().item())
+        torch.cuda.synchronize()
+    else:
+        y = conv(x)
+        mean_val = float(y.mean().item())
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return GpuVerificationResult(
+        device_used=device,
+        cuda_verified=env.cuda_available,
+        amp_fp16_used=env.cuda_available,
+        output_shape=tuple(int(d) for d in y.shape),
+        mean_value=round(mean_val, 6),
+        elapsed_ms=elapsed_ms,
+        note=(
+            f"Verified CUDA tensor execution on {env.device_name}."
+            if env.cuda_available
+            else "CUDA unavailable; executed CPU fallback tensor verification."
+        ),
     )
